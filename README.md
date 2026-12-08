@@ -427,3 +427,9 @@ Nous avons exécuté les tests de charge et les benchmarks sur notre poste. Les 
 Nous avons corrigé le protocole en arrêtant MLflow avant la campagne retenue. Les relevés CPU de Locust effectués ultérieurement ont été distingués de la campagne initiale pour ne pas attribuer des observations à une autre mesure. Nous avons également distingué le temps d’un appel HTTP isolé des percentiles mesurés sous charge.
 
 Le script de benchmark a été vérifié avec Ruff et par comparaison de ses réponses avec celles de _predict(). Les conclusions restent limitées à la configuration locale mesurée.
+
+Pour le TP7 (étapes 3 et 4, partie Lilia), nous avons utilisé Claude Code (Anthropic) pour écrire la partie Terraform de l'étape 3 (`infra/iam.tf`, `logs.tf`, `network.tf`, `ecs.tf`), lancer et lire les commandes AWS, exécuter Locust, récupérer les prix dans la liste de prix publique AWS et rédiger `docs/couts.md` et l'ADR 0003.
+
+Vérifications faites : `terraform validate` et `fmt -check` ; un `terraform plan` relu avant l'apply (11 créations, 0 modification, 0 destruction sur les ressources de l'étape 1-2) ; après l'apply, `runningCount` à 1, `/ready` et `/v1/model` en 200, une prédiction et les journaux de démarrage dans `/velov/b11`. Chaque chiffre de `docs/couts.md` vient soit d'une mesure (Locust, `curl`, `describe-images`, taille réelle des lignes de journal), soit de la liste de prix publiée le 25/11/2026 ; chaque calcul a été refait par script.
+
+Corrections : la région `eu-west-3` de l'énoncé est refusée par une politique de l'organisation sur ce compte, nous sommes passés à `eu-north-1` ; le volume de journaux a d'abord été estimé à 100 octets par requête, puis remplacé par la mesure (93 octets) ; l'ADR indique que Lambda est moins chère que Fargate à faible trafic, au lieu de l'écarter pour son prix. Le modèle servi (`models/v0`) est provisoire : ce n'est pas encore le champion du registre.
