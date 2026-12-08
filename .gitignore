@@ -36,3 +36,11 @@ crash.log
 deploy/env.sh
 
 **/.aws/
+
+# Générés localement (TLS et mots de passe du TP6, rapports de charge) : jamais versionnés
+certs/
+secrets/
+reports/
+
+# Champion exporté du registre avant envoi sur S3 (étape 2) : le modèle vit sur S3, pas dans git
+export/
