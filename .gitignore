@@ -41,3 +41,6 @@ deploy/env.sh
 certs/
 secrets/
 reports/
+
+# Champion exporté du registre avant envoi sur S3 (étape 2) : le modèle vit sur S3, pas dans git
+export/

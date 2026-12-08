@@ -25,7 +25,7 @@ demande, hors offre gratuite (détail dans `docs/couts.md`).
 
 | Option | Avantages | Inconvénients |
 |---|---|---|
-| A. **Fargate**, service ECS à 1 tâche (0,5 vCPU / 1 Go) | Image de la VM inchangée. Processus permanent : pas de démarrage à froid, `/metrics` et connexion PostgreSQL conservés. Mesuré : p95 72 ms à 25 usagers, réseau compris, 0 % d'erreurs | Coût fixe de **≈ 23,5 $/mois** même sans trafic (tâche + IPv4). Plusieurs tâches demandent un ALB (≈ 25 $/mois de plus) |
+| A. **Fargate**, service ECS à 1 tâche (0,5 vCPU / 1 Go) | Image de la VM inchangée. Processus permanent : pas de démarrage à froid, `/metrics` et connexion PostgreSQL conservés. Mesuré : p95 77 ms à 25 usagers, réseau compris, 0 % d'erreurs | Coût fixe de **≈ 23,5 $/mois** même sans trafic (tâche + IPv4). Plusieurs tâches demandent un ALB (≈ 25 $/mois de plus) |
 | B. **Lambda** (image conteneur, URL de fonction) | Paie à la requête : 0,20 $ par million + 0,0000166667 $ par Go-seconde. Avec l'hypothèse 1 Go et 20 ms facturées par appel : ≈ 0,7 $ (faible), ≈ 7 $ (nominal), ≈ 70 $ (pic). Rien à payer sans trafic | Démarrage à froid **non mesuré** : import de pandas et scikit-learn, puis téléchargement du modèle depuis S3. Risque direct sur le p95 de 200 ms. Il faut un adaptateur Lambda (code et image modifiés). `/metrics` en mode scrape inutilisable : il n'y a pas de processus permanent |
 | C. **Batch horaire** (tâche Fargate lancée par EventBridge Scheduler, prédictions écrites sur S3) | Le moins cher : avec l'hypothèse de 2 min par exécution, ≈ 0,8 $/mois (24,3 h de tâche + IPv4) | Ne répond pas à la question posée : l'API prend l'observation **du moment** envoyée par l'application. Un batch précalcule à partir de données qu'il devrait collecter lui-même (GBFS) et sert des prédictions qui ont jusqu'à une heure de retard |
 
@@ -33,7 +33,7 @@ demande, hors offre gratuite (détail dans `docs/couts.md`).
 
 Nous retenons **A, Fargate**, parce que c'est la seule option qui :
 
-- respecte le SLO **mesuré** (p95 72 ms à 25 usagers depuis le poste, réseau compris) ;
+- respecte le SLO **mesuré** (p95 77 ms à 25 usagers depuis le poste, réseau compris) ;
 - reprend l'image et le contrat d'API sans modification ;
 - garde l'observabilité de S6.
 

@@ -5,30 +5,36 @@ Binôme : `b11` · Région : `eu-north-1` (Stockholm, imposée par le compte) ·
 ## 1. Mesure
 
 Commande lancée depuis le poste, **en télétravail** (pas depuis la salle : voir la note réseau),
-vers la tâche Fargate (image `velov-api-b11:2604804`, modèle `s3://velov-models-b11/models/v0`) :
+vers la tâche Fargate (image `velov-api-b11:2604804`, modèle `s3://velov-models-b11/models/v3`) :
 
 ```bash
-locust -f loadtest/locustfile.py --headless -u 10 -r 2 -t 2m --host http://$IP:8000 --csv reports/cloud_u10
+locust -f loadtest/locustfile.py --headless -u 10 -r 2 -t 2m --host http://$IP:8000 --csv reports/cloud_v3_u10
 # même commande à 25 usagers, pour comparer au palier de S5 :
-locust -f loadtest/locustfile.py --headless -u 25 -r 5 -t 2m --host http://$IP:8000 --csv reports/cloud_u25
+locust -f loadtest/locustfile.py --headless -u 25 -r 5 -t 2m --host http://$IP:8000 --csv reports/cloud_v3_u25
 ```
+
+Modèle servi : champion `velov-availability` **v3** (alias `champion`, run `e4d91b73`) du registre
+MLflow **local du TP4**, exporté avec `python -m velov.export --alias champion` le 08/12/2026
+(empreinte SHA-256 vérifiée). La VM n'était pas joignable en télétravail : à comparer en cours
+avec le champion du registre de la VM, et à remplacer s'il diffère.
 
 Chiffres de `POST /v1/predict` (Locust, 2 minutes par palier) :
 
 | | VM (S5, 1 worker / 1 CPU) | Fargate 10 usagers | Fargate 25 usagers |
 |---|---|---|---|
-| p50 (ms) | non reporté | 56 | 57 |
-| p95 (ms) | 100 (25 usagers) | 70 | 72 |
+| p50 (ms) | non reporté | 57 | 58 |
+| p95 (ms) | 100 (25 usagers) | 71 | 77 |
 | p99 (ms) | non reporté | 110 | 120 |
 | Débit total (req/s) | 21,7 (25 usagers) | 9,3 | 23,0 |
-| Erreurs (%) | 0 | 0 (0 / 1 102) | 0 (0 / 2 732) |
+| Erreurs (%) | 0 | 0 (0 / 1 106) | 0 (0 / 2 733) |
 
-Source VM : `docs/runbook.md`, section 3 (campagne du 17/11/2026, palier 25 usagers).
+Source VM : `docs/runbook.md`, section 3 (campagne du 17/11/2026, palier 25 usagers). Une première
+série avec le modèle provisoire `models/v0` avait donné des chiffres équivalents (p95 70 et 72 ms).
 
 **La latence cloud inclut le trajet réseau poste → Stockholm.** Dix `GET /health` avec `curl`
-donnent une médiane de 98 ms (min 94, max 123). Chaque appel `curl` ouvre une connexion TCP, soit
+donnent une médiane de 100 ms (min 94, max 123). Chaque appel `curl` ouvre une connexion TCP, soit
 environ deux allers-retours : un aller-retour vaut donc environ 50 ms (estimation). Locust réutilise
-ses connexions : sur les 56 ms de p50, la plus grande partie est du réseau, et le temps de
+ses connexions : sur les 57 ms de p50, la plus grande partie est du réseau, et le temps de
 traitement dans la tâche est de l'ordre de 5 à 10 ms (déduit, pas mesuré dans la tâche).
 
 À 25 usagers, la tâche Fargate (0,5 vCPU) reste nettement sous le SLO (p95 ≤ 200 ms) : la capacité
