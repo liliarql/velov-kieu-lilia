@@ -36,3 +36,8 @@ crash.log
 deploy/env.sh
 
 **/.aws/
+
+# Générés localement (TLS et mots de passe du TP6, rapports de charge) : jamais versionnés
+certs/
+secrets/
+reports/
