@@ -55,7 +55,15 @@ hors offre gratuite et hors taxes.
 
 ## 3. Estimation (AWS Pricing Calculator)
 
-Lien public de l'estimation : `<lien>` (le recopier ne suffit pas, le total est repris ci-dessous : le lien peut expirer)
+Lien public de l'estimation : https://calculator.aws/#/estimate?id=a4319223ecb429f348b56d45b05c14221a9213a2
+(le recopier ne suffit pas, le total est repris ci-dessous : le lien peut expirer)
+
+Estimation saisie le 08/12/2026 pour le **niveau nominal**, région Europe (Stockholm) :
+**24,15 $/mois**. Détail : AWS Fargate 19,82 $ (1 tâche, 730 h, 0,5 vCPU, 1 Go, x86, Linux) ;
+Amazon VPC 3,65 $ (1 IPv4 publique) ; Amazon ECR 0,02 $ (0,2 Go) ; Amazon CloudWatch 0,66 $
+(1,22 Go de journaux ingérés). Ce total est identique au calcul fait à partir de la liste de prix
+(section 2). Les niveaux faible et pic ont été calculés avec les mêmes prix unitaires, sans
+estimation séparée dans le calculateur.
 
 | Niveau de trafic | Requêtes / mois | Configuration | Coût mensuel |
 |---|---|---|---|
