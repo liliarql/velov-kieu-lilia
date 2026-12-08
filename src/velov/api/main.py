@@ -20,8 +20,6 @@ Lancement :
 
 from __future__ import annotations
 
-from velov.api.model_source import resolve_model_dir
-
 import json
 import logging
 import os
@@ -30,16 +28,15 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
 
-
 import joblib
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
-
-from prometheus_fastapi_instrumentator import Instrumentator
 from prometheus_client import Gauge
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from velov.api import storage
+from velov.api.model_source import resolve_model_dir
 from velov.api.schemas import (
     BatchPredictionRequest,
     BatchPredictionResponse,
@@ -60,6 +57,7 @@ MODEL_INFO = Gauge(
     "Version du modele servi",
     ["model_version"],
 )
+
 
 def load_model(model_dir: Path) -> tuple[object, dict]:
     """Charge le modèle APRÈS avoir vérifié son empreinte.
@@ -82,10 +80,7 @@ def load_model(model_dir: Path) -> tuple[object, dict]:
 async def lifespan(app: FastAPI):
     source = os.getenv("MODEL_URI") or os.getenv("MODEL_DIR", "models")
     try:
-        model_dir = resolve_model_dir(
-            os.getenv("MODEL_URI"),
-            os.getenv("MODEL_DIR", "models")
-        )
+        model_dir = resolve_model_dir(os.getenv("MODEL_URI"), os.getenv("MODEL_DIR", "models"))
         STATE["model"], STATE["metadata"] = load_model(model_dir)
         MODEL_INFO.labels(model_version=STATE["metadata"]["model_version"]).set(1)
         logger.info("Modèle %s chargé depuis %s", STATE["metadata"]["model_version"], model_dir)
@@ -129,6 +124,7 @@ Instrumentator(
     app,
     include_in_schema=False,
 )
+
 
 @app.middleware("http")
 async def add_process_time(request: Request, call_next):
