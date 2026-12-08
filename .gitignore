@@ -21,3 +21,18 @@ mlruns/
 velov_dbt/target/
 velov_dbt/logs/
 velov_dbt/dbt_packages/
+deploy/env.sh
+
+# Terraform
+
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log
+
+# AWS deployment
+deploy/env.sh
+
+**/.aws/

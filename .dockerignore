@@ -27,3 +27,11 @@ compose*.yaml
 .dockerignore
 
 # ATTENTION : models/ ne doit PAS figurer ici, l'image en a besoin.
+# AWS and Terraform
+**/.aws/
+infra/
+deploy/env.sh
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+**/*.tfplan

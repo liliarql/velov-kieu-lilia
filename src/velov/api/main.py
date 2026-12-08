@@ -20,6 +20,8 @@ Lancement :
 
 from __future__ import annotations
 
+from velov.api.model_source import resolve_model_dir
+
 import json
 import logging
 import os
@@ -78,14 +80,18 @@ def load_model(model_dir: Path) -> tuple[object, dict]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    model_dir = Path(os.getenv("MODEL_DIR", "models"))
+    source = os.getenv("MODEL_URI") or os.getenv("MODEL_DIR", "models")
     try:
+        model_dir = resolve_model_dir(
+            os.getenv("MODEL_URI"),
+            os.getenv("MODEL_DIR", "models")
+        )
         STATE["model"], STATE["metadata"] = load_model(model_dir)
         MODEL_INFO.labels(model_version=STATE["metadata"]["model_version"]).set(1)
         logger.info("Modèle %s chargé depuis %s", STATE["metadata"]["model_version"], model_dir)
     except Exception:
         # Le process démarre quand même : /health répond, /ready signale le problème.
-        logger.exception("Échec du chargement du modèle depuis %s", model_dir)
+        logger.exception("Échec du chargement du modèle depuis %s", source)
 
     database_url = os.getenv("DATABASE_URL")
     if database_url:
