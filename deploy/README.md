@@ -59,9 +59,14 @@ cd infra
 # terraform.tfvars (ignoré par git) : binome = "b11", allowed_cidrs = ["<IP de la salle>/32"]
 terraform init && terraform apply                  # 2. ECR, S3, IAM, secret, réseau, cluster ; 0 tâche
 cd ..
-# 3. l'image : ECR est vide après un apply sur un compte neuf (tags immuables = commit court)
-TAG=$(git rev-parse --short HEAD); docker build -t "$IMG:$TAG" . && docker push "$IMG:$TAG"
-# 4. le modèle : le champion exporté du registre (section « Étape 2 » ci-dessus)
+# 3. l'image : ECR est vide après un apply sur un compte neuf (tags immuables = commit court).
+#    Attention : IMG dans env.sh contient déjà un tag ; on repart du nom du dépôt.
+REPO=$ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com/velov-api-$B
+TAG=$(git rev-parse --short HEAD)
+aws ecr get-login-password | docker login --username AWS --password-stdin "${REPO%%/*}"
+docker build -t "$REPO:$TAG" . && docker push "$REPO:$TAG"
+# 4. le modèle : le champion exporté du registre (section « Étape 2 » ci-dessus), ici la v3
+MODEL_VERSION=$(python -c "import json; print(json.load(open('export/champion/metadata.json', encoding='utf-8'))['registry']['version'])")
 aws s3 sync export/champion "s3://velov-models-$B/models/v$MODEL_VERSION/"
 # 5. la tâche, avec l'image et le modèle qu'on vient de publier
 cd infra && terraform apply -var image_tag="$TAG" -var model_version="$MODEL_VERSION" -var desired_count=1
