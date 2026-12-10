@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 
 import pytest
@@ -48,7 +49,7 @@ def _client(monkeypatch, model_dir, fmt):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     from velov.api.main import app
 
-    return TestClient(app)
+    return TestClient(app, headers={"X-API-Key": os.environ["API_KEY"]})
 
 
 def test_api_same_answers_with_both_engines(onnx_dir, monkeypatch, valid_payload):

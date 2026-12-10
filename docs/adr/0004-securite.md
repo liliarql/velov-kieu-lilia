@@ -52,8 +52,11 @@ réel depuis le conteneur n’est une condition supplémentaire du Must.
   sont implémentées. Une clé valide ne prouve pas l’identité de l’utilisateur final.
 - La rotation cloud impose un nouveau déploiement et la fin des anciennes tâches ; pendant
   le remplacement, deux générations peuvent coexister. La vérification finale est obligatoire.
+- L’arrivée de trajets d’abonnés exige une revue des données et des accès, décrite dans la
+  [model card](../model_card.md#9-limites-et-données--revue-tp8).
+
+## Ce qui ferait changer d’avis
+
 - Des utilisateurs finaux ou un client mobile feraient retenir OAuth2/OIDC : une clé globale
   embarquée dans une application distribuée ne reste pas secrète. Pour des échanges interservices
   exigeant une identité machine, réévaluer mTLS. Réévaluer Parameter Store selon coût et exploitation.
-- L’arrivée de trajets d’abonnés exige une revue des données et des accès, décrite dans la
-  [model card](../model_card.md#9-limites-et-données--revue-tp8).

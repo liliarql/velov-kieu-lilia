@@ -816,6 +816,24 @@ le contrôle tags doit encore devenir vide après les suppressions asynchrones.
 Contrôle refait le 10/12 à 14:53 UTC ([teardown.md](docs/teardown.md)) : plus aucune ressource n'existe ;
 il reste 7 entrées d'index de tags pour des ressources supprimées ou INACTIVE. La capture datée Tag Editor
 (`docs/teardown.png`) se fait dès que `scripts/verif_teardown.sh` affiche une liste de tags vide.
+
+## Intégration de tous les TP dans la branche TP8
+
+La lignée `tp7` partait du TP6 de Kieu et n'avait pas reçu les compléments TP6 de Lilia. Les deux
+membres du binôme ont intégré le tag `tp6-rendu-lilia` en parallèle le 10/12 (Kieu : commit `d600804`,
+Lilia : commit `dba5f44`), puis ces deux intégrations ont été fusionnées. Les deux résolutions étaient
+identiques pour le code ; ont été retenus : le test ONNX authentifié et la section « Ce qui ferait
+changer d'avis » de l'ADR 0004 (Kieu), la model card complète, le runbook avec les mesures du binôme,
+les libellés officiels d'EX-22 à EX-25, le schéma C4 et le contrôle du teardown (Lilia).
+
+Ont aussi été rattachés : `tp6-lilia` (fiches d'extension, guide d'étude), `tp7-lilia-locust` (résultats
+Locust de Fargate), `tp5-lilia` (campagne TP5 de Lilia, dans `results/tp5-lilia/`), et l'historique des
+TP1 à TP4 ([docs/historique](docs/historique/README.md)). Toutes les branches et tous les tags du binôme
+sont contenus dans cette branche (`git branch -r --contains` le vérifie). Les résultats TP6 importés sont
+ceux rapportés par Lilia le 20/11 ; l'intégration n'a lancé aucune nouvelle mesure ni aucun déploiement.
+
+IA déclarée : Codex (Kieu) et Claude Code (Lilia) ont comparé les historiques, résolu les conflits et
+vérifié le code fusionné : tests, Ruff, liens Markdown, gitleaks sur tout l'historique.
 Aucun teardown de la VM ni changement de l’alerte budget n’a été effectué.
 
 ## Structure
