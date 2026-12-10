@@ -13,11 +13,17 @@
   | **Champion servi** : AWS Fargate (TP7, TP8) et VM depuis le 10/12/2026 | `export/champion/` (S3 `models/v3` sur Fargate, `models/` sur la VM) | 16/11/2026 | 7 | `baaa6708` | MLflow version 3, alias `champion`, run `e4d91b73` |
   | Ancien modèle de la VM (17/11 au 10/12, mesures TP5 et TP6) et poste local | `models/model.joblib` | 17/11/2026 (VM), 06/12/2026 (poste, même empreinte) | 42 | `3af98dc6` | aucun : modèle entraîné localement |
 
-  Le registre du binôme est le registre MLflow local (`mlflow.db`) : `champion` = v3, `challenger` = v5
-  (non promu), `previous-champion` = v3. Le registre de la VM ne contient aucun modèle enregistré : le
-  10/12/2026, le champion exporté y a été copié dans `models/` et l'API reconstruite (image
-  `velov-api:m3-9763342`) ; `GET /v1/model` y affiche maintenant `registry.version = 3` (EX-13). L'ancien
-  modèle est sauvegardé sur la VM dans `models.bak-20261210-1540/`.
+  Deux registres MLflow portent le champion depuis le 10/12/2026 :
+
+  | Registre | Version | Alias | Run | Remarque |
+  |---|---|---|---|---|
+  | Poste (`mlflow.db`) | 3 | `champion` (et `previous-champion`) | `e4d91b73` | origine ; `challenger` = v5, non promu |
+  | VM (serveur MLflow, `127.0.0.1:5000`) | 1 | `champion` | `1f66e3b2` | copie à l'identique de la v3 (`scripts/copier_version_registre.py`), tags `copie_de_version = 3` et `copie_de_run` |
+
+  Vérifié le 10/12 : `velov.export --alias champion` depuis le registre de la VM rend le même artefact
+  (empreinte `baaa6708`). `release.sh` peut donc de nouveau livrer le champion depuis la VM. L'API de la
+  VM sert ce champion depuis 15:40 UTC (image `velov-api:m3-9763342`, `GET /v1/model` avec le registre,
+  EX-13) ; l'ancien modèle est sauvegardé sur la VM dans `models.bak-20261210-1540/`.
 
   L'entraînement est déterministe : même graine et mêmes données donnent la même empreinte
   (`tests/test_model_quality.py::test_same_seed_same_artifact`). Le bucket S3 a été supprimé au

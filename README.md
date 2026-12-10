@@ -34,7 +34,7 @@ Rendus du binôme b11 (Kieu Minh Dung, Lilia Quispe) sur ce fork :
 | TP5 | branche `tp5`, tag `tp5-lilia` | Mesures de saturation, diagnostic du goulot, workers (section « Performance ») |
 | TP6 | tag `tp6-rendu-lilia`, branches `tp6`, `tp6-lilia` | Proxy HTTPS, métriques et alertes Prometheus, tableau de bord Grafana, dérive, extension (section « Exploitation et monitoring ») |
 | TP7 | tag `tp7`, branches `tp7-lilia-infra`, `tp7-lilia-locust` | API sur AWS Fargate en Terraform, coûts, ADR 0003 (section « Déploiement AWS ») |
-| TP8 | branches `tp8-lilia` et `tp8-minh-dung` (tag `tp8` à poser) | Clé d'API, Secrets Manager, IAM et bucket, ADR 0004, teardown (section « Sécurité ») |
+| TP8 | branche `tp8`, tag `tp8` (travail sur `tp8-lilia` et `tp8-minh-dung`) | Clé d'API, Secrets Manager, IAM et bucket, ADR 0004, teardown (section « Sécurité ») |
 
 La branche TP8 contient l'historique de toutes ces branches et de tous ces tags. Le code des TP1 à TP4
 a été remplacé par la référence commune `s4-end` du cours ; leurs documents propres sont conservés dans
@@ -874,7 +874,7 @@ deploy/            gabarits AWS du cours : définition de tâche, politiques IAM
 docker/            Nginx (proxy TLS), Prometheus (scrape et alertes), Grafana et son tableau de bord (TP6)
 loadtest/          Locust : scénario, paliers, résumé (TP5)
 scripts/           release VM, certificat TLS, htpasswd, rôle lecture seule, gabarits, IP de la tâche,
-                   teardown AWS, benchmarks de latence et de quantization
+                   teardown AWS, copie d'une version du registre MLflow, benchmarks de latence et de quantization
 velov_dbt/         projet dbt : silver (stg_*), gold (station_hourly), tests, contrat (S3)
 data/fixtures/     bronze de démonstration, régénérable avec scripts/make_fixtures.py (S3)
 exercices/         démo pickle (S1), audit, debug et conformité Docker (S2), audit SQL (S3), audit d'un test de charge (S5)
