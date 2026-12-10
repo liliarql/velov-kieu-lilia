@@ -15,7 +15,7 @@ variable "binome" {
 variable "image_tag" {
   description = "Tag de l'image dans ECR : le commit court qui l'a construite (étape 1)"
   type        = string
-  default     = "2604804"
+  default     = "9b4fb6b" # TP8 : image avec la clé d'API (src/velov/api/security.py) ; TP7 : 2604804
 }
 
 variable "model_version" {
@@ -28,6 +28,12 @@ variable "desired_count" {
   description = "Nombre de tâches : 1 pendant la séance, 0 en fin de TP7 (le service reste défini)"
   type        = number
   default     = 0 # éteint hors séance (08/12) ; en cours : terraform apply -var desired_count=1
+}
+
+variable "api_key_version" {
+  description = "Numéro de version de la clé d'API (TP8) : l'incrémenter tire une nouvelle valeur (rotation)"
+  type        = number
+  default     = 1
 }
 
 variable "allowed_cidrs" {

@@ -5,6 +5,11 @@ terraform {
     aws = {
       source = "hashicorp/aws"
     }
+    # TP8 : random_password éphémère (>= 3.7) pour tirer la clé d'API sans l'écrire dans le state.
+    random = {
+      source  = "hashicorp/random"
+      version = ">= 3.7.0"
+    }
   }
 
   backend "s3" {

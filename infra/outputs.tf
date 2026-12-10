@@ -28,6 +28,11 @@ output "model_uri" {
   value       = local.model_uri
 }
 
+output "api_key_secret_name" {
+  description = "Secret de la clé d'API (valeur : aws secretsmanager get-secret-value, dans une variable du terminal)"
+  value       = aws_secretsmanager_secret.api_key.name
+}
+
 output "log_group" {
   description = "Journaux de la tâche"
   value       = aws_cloudwatch_log_group.api.name

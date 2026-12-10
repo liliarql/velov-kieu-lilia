@@ -14,6 +14,7 @@ locals {
     AWS_REGION    = var.aws_region
     IMG           = local.image
     MODEL_VERSION = var.model_version
+    SECRET_ARN    = aws_secretsmanager_secret.api_key.arn # TP8 : l'ARN seulement, jamais la valeur
   }))
 }
 
@@ -52,9 +53,13 @@ resource "aws_ecs_service" "api" {
   }
 
   # La tâche écrit dans le log group et a besoin du rôle d'exécution dès son démarrage.
+  # TP8 : le secret doit avoir une valeur, et le rôle d'exécution le droit de la lire, AVANT le
+  # démarrage ; sinon la tâche s'arrête sur ResourceInitializationError (secretsmanager).
   depends_on = [
     aws_cloudwatch_log_group.api,
     aws_iam_role_policy_attachment.exec,
     aws_iam_role_policy.task_read_models,
+    aws_iam_role_policy.exec_read_api_key,
+    aws_secretsmanager_secret_version.api_key,
   ]
 }
