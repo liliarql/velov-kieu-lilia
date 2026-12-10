@@ -22,6 +22,16 @@ git checkout s1-end          # récupérer l'état de fin de S1
 git checkout -b mon-binome   # travailler sur sa propre branche
 ```
 
+Rendus du binôme b11 (Kieu Minh Dung, Lilia Quispe) sur ce fork :
+
+| Rendu | Référence | Contenu |
+|---|---|---|
+| TP3 | tag `tp3` | Pipeline de données du projet |
+| TP5 | tag `tp5-lilia` | Mesures de saturation, diagnostic du goulot, workers (section « Performance ») |
+| TP6 | tag `tp6-rendu-lilia` | Proxy HTTPS, métriques et alertes Prometheus, tableau de bord Grafana, dérive (section « Exploitation sur la VM ») |
+| TP7 | tag `tp7` | API sur AWS Fargate en Terraform, coûts, ADR 0003 (section « Déploiement AWS ») |
+| TP8 | branche `tp8-lilia` (en cours) | Clé d'API, Secrets Manager, scan de secrets (section « Sécurité ») |
+
 ## Démarrage rapide
 
 Prérequis : Python 3.11+ (3.12 recommandé), git, Docker Desktop ou Docker Engine.
@@ -391,6 +401,136 @@ Le plugin pytest fourni par Locust est désactivé pour cette suite applicative 
 les campagnes Locust sont exécutées séparément avec les commandes ci-dessus.
 Le contrôle CI du commit final sur le fork reste à effectuer avant de publier le tag `tp5`.
 
+## Exploitation sur la VM (TP6)
+
+Sur la VM, l'API n'est plus exposée directement : un proxy Nginx la sert en **HTTPS**
+(certificat auto-signé), le port 8000 est fermé (`ports: !reset []` dans `compose.monitoring.yaml`).
+Prometheus lit `/metrics` (instrumentation `prometheus-fastapi-instrumentator`, jauge
+`velov_model_info`) et évalue les alertes de `docker/prometheus/alerts.yml` (SLI de latence
+sur `/v1/predict` sous 200 ms, taux de 5xx). Grafana affiche le tableau de bord.
+
+```bash
+# sur la VM, une fois : COMPOSE_FILE=compose.yaml:compose.mlflow.yaml:compose.monitoring.yaml dans .env
+./scripts/make_cert.sh 192.168.1.227        # certs/velov.crt (public) + certs/velov.key (reste sur la VM)
+docker compose up -d --build                # api, db, mlflow, proxy, prometheus, grafana
+
+# sur le poste : le certificat se copie, la clé jamais
+scp vm:~/velov-mlops/certs/velov.crt certs/
+curl --cacert certs/velov.crt https://192.168.1.227/ready
+python -m velov.replay --url https://192.168.1.227 --cacert certs/velov.crt   # trafic rejoué (API_KEY requise depuis le TP8)
+```
+
+Le navigateur affiche « Non sécurisé » sur `https://192.168.1.227` : le certificat est signé par
+lui-même, pas par une autorité reconnue. La connexion est bien chiffrée ; c'est l'identité du
+serveur qui n'est pas garantie. `curl --cacert certs/velov.crt` la vérifie.
+
+## Déploiement AWS (TP7)
+
+L'image de l'API tourne sur **AWS Fargate** (service ECS à une tâche, 0,5 vCPU / 1 Go), avec le
+modèle lu sur S3 (`MODEL_URI`). Toute l'infrastructure est décrite en **Terraform** dans `infra/`,
+état partagé chiffré dans S3 (`velov-tfstate-b11`, verrou `use_lockfile`).
+
+| Élément | Valeur |
+|---|---|
+| Région | `eu-north-1` (seule région autorisée sur ce compte ; `eu-west-3` bloquée par l'organisation) |
+| Image | ECR `velov-api-b11`, tags immuables = commit court qui l'a construite |
+| Modèle | `s3://velov-models-b11/models/v3` : champion v3 du registre MLflow, empreinte vérifiée au chargement |
+| Réseau | VPC par défaut, IP publique, port 8000 ouvert aux seules IP de `allowed_cidrs` (en /32) |
+| Rôles | `velov-exec-b11` (ECR, journaux, secret) et `velov-task-b11` (lecture de `models/` seulement) |
+| Journaux | CloudWatch `/velov/b11`, conservés 7 jours |
+| Coût | ≈ 24 $/mois en continu, surtout les heures allumées : voir [docs/couts.md](docs/couts.md) |
+| Décision | Fargate plutôt que Lambda ou un batch : [docs/adr/0003-deploiement-cloud.md](docs/adr/0003-deploiement-cloud.md) |
+
+```bash
+cd infra
+# terraform.tfvars (ignoré par git) : binome = "b11", allowed_cidrs = ["<IP de la salle>/32"]
+terraform init                                  # -upgrade après un changement de provider
+terraform plan -var desired_count=1             # toujours relire le plan avant l'apply
+terraform apply -var desired_count=1            # 1 tâche pendant la séance
+cd .. && . deploy/env.sh && ./scripts/task_ip.sh   # IP publique de la tâche (change à chaque démarrage)
+cd infra && terraform apply                     # fin de séance : desired_count = 0 par défaut
+```
+
+## Sécurité (TP8)
+
+### Étape 1 : aucun secret dans le dépôt ni dans l'image
+
+- `gitleaks git` sur tout l'historique (version 8.30.1, binaire vérifié par SHA-256) : aucune fuite.
+  Seule exception déclarée dans `.gitleaksignore` : le faux secret volontaire de l'exercice S2.
+- `git ls-files` : aucun `.env`, `.pem`, `.key`, `*.tfvars` ni `*.tfstate` suivi ; `.env.example` est
+  commité, `.env` ne l'est pas.
+- `docker history --no-trunc` de l'image : aucune couche du projet ne contient de clé, de mot de
+  passe ni de jeton. Seule correspondance : `GPG_KEY` de l'image de base `python:3.12-slim`,
+  empreinte **publique** de la clé qui signe les sources de Python.
+- En CI (`.github/workflows/ci.yml`) : job `secrets` (gitleaks, `fetch-depth: 0`) ; le job `image`
+  vérifie en plus 401 / 401 / 200 sur le conteneur et refait le contrôle de `docker history`.
+
+### Étape 2 : l'API refuse les inconnus
+
+`src/velov/api/security.py` : la clé est lue dans l'en-tête `X-API-Key` et comparée à la variable
+`API_KEY` en temps constant (`secrets.compare_digest`). Il n'y a pas de valeur par défaut : sans
+`API_KEY`, l'API **refuse de démarrer**.
+
+| Route | Clé exigée | Raison |
+|---|---|---|
+| `POST /v1/predict`, `POST /v1/predict/batch` | oui | calculent et écrivent en base |
+| `GET /health`, `GET /ready` | non | sondes du healthcheck Docker et d'ECS |
+| `GET /v1/model` | non | métadonnées du modèle servi, sans donnée sensible (à justifier dans l'ADR 0004) |
+| `GET /metrics` | non | lu par Prometheus dans le réseau du compose |
+
+```bash
+openssl rand -hex 32                    # une clé par environnement, dans .env (jamais dans le dépôt)
+curl -H "X-API-Key: $API_KEY" ...       # Locust et velov.replay lisent aussi API_KEY dans l'environnement
+```
+
+Tests : `tests/test_security.py` (sans clé 401, mauvaise clé 401, bonne clé 200, batch protégé,
+401 avant toute validation du corps, routes publiques sans clé, refus de démarrer sans clé ou
+avec une clé vide). Suite complète : 51 tests réussis.
+
+### Étape 3 : la clé dans Secrets Manager
+
+`infra/secrets.tf` crée le secret `velov/b11/api-key`. Sa valeur est tirée par un
+`random_password` **éphémère** et envoyée par un attribut **write-only** (`secret_string_wo`) :
+elle n'est ni dans le dépôt, ni dans l'image, ni dans le state Terraform, ni dans la définition
+de tâche. Celle-ci ne contient que l'ARN (`deploy/ecs/taskdef.json`, bloc `secrets`). Le rôle
+d'exécution reçoit la politique `lire-cle-api` (gabarit du cours `deploy/ecs/secret-policy.json`) :
+`secretsmanager:GetSecretValue` sur `velov/b11/*` seulement.
+
+```bash
+cd infra && terraform init -upgrade && terraform apply -var desired_count=1
+aws ecs wait services-stable --cluster velov-b11 --services api   # voir le piège ci-dessous
+API_KEY=$(aws secretsmanager get-secret-value --secret-id velov/b11/api-key \
+  --query SecretString --output text)                              # dans une variable, jamais dans un fichier
+# rotation : terraform apply -var api_key_version=2 -var desired_count=1, puis
+# aws ecs update-service --cluster velov-b11 --service api --force-new-deployment
+```
+
+Piège rencontré : en passant de 0 à 1 tâche **et** en changeant de révision dans le même apply, ECS
+a d'abord démarré une tâche de l'**ancienne** révision (image du TP7, sans clé), qui a répondu 200
+sans clé pendant une minute. On ne conclut qu'après `aws ecs wait services-stable`.
+
+### Vérifications du 10/12/2026
+
+| Où | Comment | Sans clé | Mauvaise clé | Bonne clé |
+|---|---|---|---|---|
+| Conteneur local (image `9b4fb6b`) | `curl` sur le port publié | 401 | 401 | 200 |
+| VM, par le proxy en HTTPS | `curl --cacert certs/velov.crt https://192.168.1.227/v1/predict` (11:32 UTC) | 401 | 401 | 200 |
+| Fargate, révision `velov-api-b11:3` | `curl http://<IP de la tâche>:8000/v1/predict` (11:21 UTC) | 401 | 401 | 200 |
+| CI GitHub Actions | jobs `tests`, `secrets` et `image` sur `tp8-lilia` | réussis | | |
+
+Autres preuves : la révision 3 n'a que `MODEL_URI` et `AWS_REGION` dans `environment`, et `API_KEY`
+dans `secrets` (ARN) ; dans le state, `secret_string` est vide et `secret_string_wo` vaut `null` ;
+`git grep` de la valeur de la clé ne trouve aucun fichier ; sans `API_KEY`, le conteneur s'arrête
+(`RuntimeError: API_KEY absente ou vide`).
+
+Fargate reste en HTTP : la tâche est exposée directement sur son IP, sans load balancer (choix
+du TP7). Le cours place le HTTPS dans le cloud en Stretch du TP8 (ALB et certificat ACM, qui
+demandent un nom de domaine). Le risque (clé en clair sur le réseau) est limité par le groupe de
+sécurité (IP de la salle en /32) et par le teardown du jour même ; il est à écrire dans l'ADR 0004.
+
+Reste à faire : étape 4 (simulateur IAM, bucket verrouillé), étape 5 (ADR 0004, runbook
+« clé divulguée », model card, EX-22 à EX-25) et le **teardown** complet vérifié par les tags.
+
 ## Structure
 
 ```
@@ -405,12 +545,20 @@ src/velov/
   promote.py       règle de promotion challenger / champion (S4)
   export.py        version du registre -> models/ avant le build (S4)
   retrain.py       réentraînement : entraîner, enregistrer, décider (S4)
-  api/main.py      FastAPI : /health, /ready, /v1/model, /v1/predict, /v1/predict/batch
+  replay.py        rejoue une semaine d'observations contre l'API (S6)
+  api/main.py      FastAPI : /health, /ready, /v1/model, /v1/predict, /v1/predict/batch, /metrics
   api/schemas.py   contrat d'entrée / sortie (Pydantic)
   api/storage.py   journalisation des prédictions (S2)
-tests/             pytest (features, API, ingestion, contrat, qualité du modèle, registre)
-.github/workflows/ CI : lint, tests, scan de secrets, build et /ready de l'image (S4)
-docs/              templates : model card, runbook, ADR
+  api/model_source.py  modèle local (MODEL_DIR) ou sur S3 (MODEL_URI) (TP7)
+  api/security.py  clé d'API X-API-Key, refus de démarrer sans clé (TP8)
+tests/             pytest (features, API, sécurité, ingestion, contrat, qualité du modèle, registre)
+.github/workflows/ CI : lint, tests, scan de secrets, image (/ready, 401/200, docker history)
+docs/              model card, runbook, exigences, coûts (TP7), ADR 0001 à 0003
+infra/             Terraform : ECR, S3, IAM, réseau, journaux, ECS Fargate, secret (TP7, TP8)
+deploy/            gabarits AWS du cours : définition de tâche, politiques IAM et S3 (TP7, TP8)
+docker/            Nginx (proxy TLS), Prometheus (scrape et alertes), Grafana (TP6)
+loadtest/          Locust : scénario, paliers, résumé (TP5)
+scripts/           release VM, certificat TLS, rendu de gabarits, IP de la tâche, benchmark
 velov_dbt/         projet dbt : silver (stg_*), gold (station_hourly), tests, contrat (S3)
 data/fixtures/     bronze de démonstration, régénérable avec scripts/make_fixtures.py (S3)
 exercices/         démo pickle (S1), audit, debug et conformité Docker (S2), audit SQL (S3)
@@ -435,3 +583,9 @@ Pour le TP7 (étapes 3 et 4, partie Lilia), nous avons utilisé Claude Code (Ant
 Vérifications faites : `terraform validate` et `fmt -check` ; un `terraform plan` relu avant l'apply (11 créations, 0 modification, 0 destruction sur les ressources de l'étape 1-2) ; après l'apply, `runningCount` à 1, `/ready` et `/v1/model` en 200, une prédiction et les journaux de démarrage dans `/velov/b11`. Chaque chiffre de `docs/couts.md` vient soit d'une mesure (Locust, `curl`, `describe-images`, taille réelle des lignes de journal), soit de la liste de prix publiée le 25/11/2026 ; chaque calcul a été refait par script.
 
 Corrections : la région `eu-west-3` de l'énoncé est refusée par une politique de l'organisation sur ce compte, nous sommes passés à `eu-north-1` ; le volume de journaux a d'abord été estimé à 100 octets par requête, puis remplacé par la mesure (93 octets) ; l'ADR indique que Lambda est moins chère que Fargate à faible trafic, au lieu de l'écarter pour son prix. Le premier modèle servi (`models/v0`, entraîné en local, sans référence au registre) a été remplacé par le champion v3 du registre MLflow local du TP4, exporté avec `python -m velov.export --alias champion` (empreinte vérifiée), testé en local avec `MODEL_URI` puis sur Fargate (`/v1/model` affiche `registry.version = 3`). La VM n'étant pas joignable en télétravail, ce champion reste à comparer à celui du registre de la VM.
+
+Pour le TP8 (étapes 1 à 3, partie Lilia, mode IA déclarée), nous avons utilisé Claude Code (Anthropic) pour : écrire `src/velov/api/security.py` et `tests/test_security.py` ; adapter compose, `.env.example`, Locust, `velov.replay` et la CI ; écrire `infra/secrets.tf` ; lancer gitleaks, Docker, Terraform et les commandes AWS ; déployer sur la VM ; rédiger cette section du README.
+
+Vérifications faites : 51 tests et Ruff en local, CI verte ; `terraform plan` relu avant chaque apply (5 créations, 1 modification, 1 destruction, celle de l'ancienne révision de la définition de tâche) ; 401 / 401 / 200 mesurés en local, sur la VM par le proxy HTTPS et sur Fargate ; absence de la clé dans la définition de tâche, dans le state et dans les fichiers suivis.
+
+Corrections : un premier test de la CI contenait une fausse clé écrite en dur, que gitleaks signalait ; elle est maintenant générée à l'exécution. Le contrôle de `docker history` n'avait d'abord aucune exception et aurait échoué sur `GPG_KEY` de l'image de base ; l'exception est désormais documentée. Le premier test sur Fargate (200 sans clé) visait une tâche de l'ancienne révision : refait après `aws ecs wait services-stable`.
