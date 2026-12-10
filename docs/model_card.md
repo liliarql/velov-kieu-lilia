@@ -10,8 +10,14 @@
 
   | Où | Artefact | Entraîné le | Graine | Empreinte (début) | Registre |
   |---|---|---|---|---|---|
-  | VM (S6 à TP8) et poste local | `models/model.joblib` | 17/11/2026 (VM), 06/12/2026 (poste, même empreinte) | 42 | `3af98dc6` | aucun : modèle entraîné localement |
-  | AWS Fargate (TP7, TP8) | `s3://velov-models-b11/models/v3` | 16/11/2026 | 7 | `baaa6708` | MLflow version 3, alias `champion`, run `e4d91b73` |
+  | **Champion servi** : AWS Fargate (TP7, TP8) et VM depuis le 10/12/2026 | `export/champion/` (S3 `models/v3` sur Fargate, `models/` sur la VM) | 16/11/2026 | 7 | `baaa6708` | MLflow version 3, alias `champion`, run `e4d91b73` |
+  | Ancien modèle de la VM (17/11 au 10/12, mesures TP5 et TP6) et poste local | `models/model.joblib` | 17/11/2026 (VM), 06/12/2026 (poste, même empreinte) | 42 | `3af98dc6` | aucun : modèle entraîné localement |
+
+  Le registre du binôme est le registre MLflow local (`mlflow.db`) : `champion` = v3, `challenger` = v5
+  (non promu), `previous-champion` = v3. Le registre de la VM ne contient aucun modèle enregistré : le
+  10/12/2026, le champion exporté y a été copié dans `models/` et l'API reconstruite (image
+  `velov-api:m3-9763342`) ; `GET /v1/model` y affiche maintenant `registry.version = 3` (EX-13). L'ancien
+  modèle est sauvegardé sur la VM dans `models.bak-20261210-1540/`.
 
   L'entraînement est déterministe : même graine et mêmes données donnent la même empreinte
   (`tests/test_model_quality.py::test_same_seed_same_artifact`). Le bucket S3 a été supprimé au
@@ -46,9 +52,9 @@
 ## 4. Performance
 | Métrique (fenêtre de test, 14 jours) | Modèle | Baseline (persistance) | Seuil d'acceptation |
 |---|---|---|---|
-| MAE (vélos), artefact `3af98dc6` (VM) | 1,339 | 1,879 | battre la persistance (ratio 0,71) |
-| MAE (vélos), champion v3 `baaa6708` (Fargate) | 1,345 | 1,879 | battre la persistance (ratio 0,72) |
-| MAE heures de pointe | 1,415 (VM) ; 1,427 (Fargate) | | |
+| MAE (vélos), **champion v3** `baaa6708` (servi sur Fargate et sur la VM) | 1,345 | 1,879 | battre la persistance (ratio 0,72) |
+| MAE (vélos), ancien modèle `3af98dc6` (VM jusqu'au 10/12) | 1,339 | 1,879 | battre la persistance (ratio 0,71) |
+| MAE heures de pointe | 1,427 (champion) ; 1,415 (ancien) | | |
 
 - Fenêtre de test : les 14 derniers jours de `data/velov_history.csv` (6 720 lignes), découpage temporel.
 - Performance par segment : par station, voir section 8 (le seul endroit où un segment qui décroche se voit).
