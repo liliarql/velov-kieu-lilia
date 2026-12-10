@@ -21,6 +21,7 @@ mlruns/
 velov_dbt/target/
 velov_dbt/logs/
 velov_dbt/dbt_packages/
+velov_dbt/.user.yml
 deploy/env.sh
 
 # Terraform
