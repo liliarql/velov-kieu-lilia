@@ -8,9 +8,9 @@ Commande lancée depuis le poste, **en télétravail** (pas depuis la salle : vo
 vers la tâche Fargate (image `velov-api-b11:2604804`, modèle `s3://velov-models-b11/models/v3`) :
 
 ```bash
-locust -f loadtest/locustfile.py --headless -u 10 -r 2 -t 2m --host http://$IP:8000 --csv reports/cloud_v3_u10
+locust -f loadtest/locustfile.py --headless -u 10 -r 2 -t 2m --host http://$IP:8000 --csv results/cloud-fargate-v3/u10
 # même commande à 25 usagers, pour comparer au palier de S5 :
-locust -f loadtest/locustfile.py --headless -u 25 -r 5 -t 2m --host http://$IP:8000 --csv reports/cloud_v3_u25
+locust -f loadtest/locustfile.py --headless -u 25 -r 5 -t 2m --host http://$IP:8000 --csv results/cloud-fargate-v3/u25
 ```
 
 Modèle servi : champion `velov-availability` **v3** (alias `champion`, run `e4d91b73`) du registre
@@ -29,7 +29,7 @@ Chiffres de `POST /v1/predict` (Locust, 2 minutes par palier) :
 | Erreurs (%) | 0 | 0 (0 / 1 106) | 0 (0 / 2 733) |
 
 Source VM : `docs/runbook.md`, section 3 (campagne du 17/11/2026, palier 25 usagers). Une première
-série avec le modèle provisoire `models/v0` avait donné des chiffres équivalents (p95 70 et 72 ms).
+série avec le modèle provisoire `models/v0` (`results/cloud-fargate-v0/`) avait donné des chiffres équivalents (p95 70 et 72 ms).
 
 **La latence cloud inclut le trajet réseau poste → Stockholm.** Dix `GET /health` avec `curl`
 donnent une médiane de 100 ms (min 94, max 123). Chaque appel `curl` ouvre une connexion TCP, soit
