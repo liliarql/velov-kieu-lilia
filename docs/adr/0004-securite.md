@@ -44,7 +44,7 @@ réel depuis le conteneur n’est une condition supplémentaire du Must.
 
 ## Conséquences
 
-- Rotation et incident « clé divulguée » : [runbook](../runbook.md#7-incident-clé-divulguée-tp8).
+- Rotation et incident « clé divulguée » : [runbook](../runbook.md#10-incident-clé-divulguée-tp8).
 - La clé est un secret porteur, pas du chiffrement : ne pas la transmettre sur un réseau
   non maîtrisé en HTTP. Le déploiement Fargate actuel n’a pas de terminaison TLS dans Terraform ;
   son accès direct ne doit pas être présenté comme un service HTTPS de production.
@@ -56,4 +56,4 @@ réel depuis le conteneur n’est une condition supplémentaire du Must.
   embarquée dans une application distribuée ne reste pas secrète. Pour des échanges interservices
   exigeant une identité machine, réévaluer mTLS. Réévaluer Parameter Store selon coût et exploitation.
 - L’arrivée de trajets d’abonnés exige une revue des données et des accès, décrite dans la
-  [model card](../model_card.md#8-limites-et-données--revue-tp8).
+  [model card](../model_card.md#9-limites-et-données--revue-tp8).

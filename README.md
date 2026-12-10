@@ -27,11 +27,18 @@ Rendus du binôme b11 (Kieu Minh Dung, Lilia Quispe) sur ce fork :
 
 | Rendu | Référence | Contenu |
 |---|---|---|
-| TP3 | tag `tp3` | Pipeline de données du projet |
-| TP5 | tag `tp5-lilia` | Mesures de saturation, diagnostic du goulot, workers (section « Performance ») |
-| TP6 | tag `tp6-rendu-lilia` | Proxy HTTPS, métriques et alertes Prometheus, tableau de bord Grafana, dérive (section « Exploitation sur la VM ») |
-| TP7 | tag `tp7` | API sur AWS Fargate en Terraform, coûts, ADR 0003 (section « Déploiement AWS ») |
-| TP8 | branche `tp8-lilia` (en cours) | Clé d'API, Secrets Manager, scan de secrets (section « Sécurité ») |
+| TP1 | branche `tp1-lilia` | API FastAPI du modèle v0, Dockerfile |
+| TP2 | branche `tp2-minh-dung` | API conteneurisée, prédictions journalisées dans PostgreSQL |
+| TP3 | tag `tp3`, branches `tp3-lilia`, `tp3-minh-dung` | Pipeline de données du projet (bronze, dbt, contrat) |
+| TP4 | branches `tp4`, `tp4-lilia` | Suivi MLflow, registre, promotion, CI |
+| TP5 | branche `tp5`, tag `tp5-lilia` | Mesures de saturation, diagnostic du goulot, workers (section « Performance ») |
+| TP6 | tag `tp6-rendu-lilia`, branches `tp6`, `tp6-lilia` | Proxy HTTPS, métriques et alertes Prometheus, tableau de bord Grafana, dérive, extension (section « Exploitation et monitoring ») |
+| TP7 | tag `tp7`, branches `tp7-lilia-infra`, `tp7-lilia-locust` | API sur AWS Fargate en Terraform, coûts, ADR 0003 (section « Déploiement AWS ») |
+| TP8 | branches `tp8-lilia` et `tp8-minh-dung` (tag `tp8` à poser) | Clé d'API, Secrets Manager, IAM et bucket, ADR 0004, teardown (section « Sécurité ») |
+
+La branche TP8 contient l'historique de toutes ces branches et de tous ces tags. Le code des TP1 à TP4
+a été remplacé par la référence commune `s4-end` du cours ; leurs documents propres sont conservés dans
+[docs/historique](docs/historique/README.md).
 
 ## Démarrage rapide
 
@@ -685,72 +692,6 @@ EX-22 à EX-25, puis exécution du teardown le 10/12/2026. Voir les comptes rend
 Le teardown a été exécuté ; la preuve finale « deux listes vides » et la capture Tag Editor
 restent à compléter selon les derniers résultats conservés dans [le compte rendu](docs/teardown.md).
 
-## Structure
-
-```
-src/velov/
-  data.py          simulateur de données (remplacé par l'open data en S3, même schéma)
-  features.py      features partagées entraînement / API (anti training-serving skew)
-  ingest.py        collecte du flux GBFS vers data/bronze, idempotente (S3)
-  contract.py      contrat Pandera de la table d'entraînement (S3)
-  flow.py          flow Prefect : ingestion, dbt, contrat (S3)
-  train.py         entraînement, baseline, paquet model.joblib + metadata.json
-  export_onnx.py   export ONNX vérifié ligne à ligne, servi avec MODEL_FORMAT=onnx (S5)
-  tracking.py      run MLflow, registre, alias (S4)
-  promote.py       règle de promotion challenger / champion (S4)
-  export.py        version du registre -> models/ avant le build (S4)
-  retrain.py       réentraînement : entraîner, enregistrer, décider (S4)
-  replay.py        rejoue une semaine d'observations contre l'API (S6)
-  monitor.py       dérive et erreur réelle sur les prédictions journalisées (S6)
-  api/main.py      FastAPI : /health, /ready, /v1/model, /v1/predict, /v1/predict/batch, /metrics
-  api/schemas.py   contrat d'entrée / sortie (Pydantic)
-  api/storage.py   journalisation des prédictions (S2)
-  api/model_source.py  modèle local (MODEL_DIR) ou sur S3 (MODEL_URI) (TP7)
-  api/security.py  clé d'API X-API-Key, refus de démarrer sans clé (TP8)
-tests/             pytest (features, API, sécurité, métriques, monitoring, ONNX, ingestion, contrat, modèle, registre)
-.github/workflows/ CI : lint, tests, scan de secrets, image (/ready, 401/200, docker history)
-docs/              model card, runbook, exigences, architecture C4, coûts (TP7), teardown (TP8), ADR 0001 à 0005
-infra/             Terraform : ECR, S3, IAM, réseau, journaux, ECS Fargate, secret (TP7, TP8)
-deploy/            gabarits AWS du cours : définition de tâche, politiques IAM et S3 (TP7, TP8)
-docker/            Nginx (proxy TLS), Prometheus (scrape et alertes), Grafana et son tableau de bord (TP6)
-loadtest/          Locust : scénario, paliers, résumé (TP5)
-scripts/           release VM, certificat TLS, htpasswd, rôle lecture seule, gabarits, IP de la tâche,
-                   teardown AWS, benchmarks de latence et de quantization
-velov_dbt/         projet dbt : silver (stg_*), gold (station_hourly), tests, contrat (S3)
-data/fixtures/     bronze de démonstration, régénérable avec scripts/make_fixtures.py (S3)
-exercices/         démo pickle (S1), audit, debug et conformité Docker (S2), audit SQL (S3), audit d'un test de charge (S5)
-```
-
-## Usage de l'IA générative
-
-Chaque activité indique son mode : **sans IA**, **IA déclarée** ou **IA imposée**.
-En mode IA déclarée, ajoutez dans la description de vos commits ou de votre rendu :
-outil utilisé, ce que vous lui avez demandé, ce que vous avez vérifié ou corrigé.
-
-Pour ce TP5, nous avons utilisé Codex pour comprendre les consignes, préparer les commandes Docker et Locust, structurer le README et le runbook en français, générer le script de benchmark et le graphique à partir des résultats CSV.
-
-Nous avons exécuté les tests de charge et les benchmarks sur notre poste. Les tableaux utilisent les mesures réellement obtenues.
-
-Nous avons corrigé le protocole en arrêtant MLflow avant la campagne retenue. Les relevés CPU de Locust effectués ultérieurement ont été distingués de la campagne initiale pour ne pas attribuer des observations à une autre mesure. Nous avons également distingué le temps d’un appel HTTP isolé des percentiles mesurés sous charge.
-
-Le script de benchmark a été vérifié avec Ruff et par comparaison de ses réponses avec celles de _predict(). Les conclusions restent limitées à la configuration locale mesurée.
-
-Pour le TP7 (étapes 3 et 4, partie Lilia), nous avons utilisé Claude Code (Anthropic) pour écrire la partie Terraform de l'étape 3 (`infra/iam.tf`, `logs.tf`, `network.tf`, `ecs.tf`), lancer et lire les commandes AWS, exécuter Locust, récupérer les prix dans la liste de prix publique AWS et rédiger `docs/couts.md` et l'ADR 0003.
-
-Vérifications faites : `terraform validate` et `fmt -check` ; un `terraform plan` relu avant l'apply (11 créations, 0 modification, 0 destruction sur les ressources de l'étape 1-2) ; après l'apply, `runningCount` à 1, `/ready` et `/v1/model` en 200, une prédiction et les journaux de démarrage dans `/velov/b11`. Chaque chiffre de `docs/couts.md` vient soit d'une mesure (Locust, `curl`, `describe-images`, taille réelle des lignes de journal), soit de la liste de prix publiée le 25/11/2026 ; chaque calcul a été refait par script.
-
-Corrections : la région `eu-west-3` de l'énoncé est refusée par une politique de l'organisation sur ce compte, nous sommes passés à `eu-north-1` ; le volume de journaux a d'abord été estimé à 100 octets par requête, puis remplacé par la mesure (93 octets) ; l'ADR indique que Lambda est moins chère que Fargate à faible trafic, au lieu de l'écarter pour son prix. Le premier modèle servi (`models/v0`, entraîné en local, sans référence au registre) a été remplacé par le champion v3 du registre MLflow local du TP4, exporté avec `python -m velov.export --alias champion` (empreinte vérifiée), testé en local avec `MODEL_URI` puis sur Fargate (`/v1/model` affiche `registry.version = 3`). La VM n'étant pas joignable en télétravail, ce champion reste à comparer à celui du registre de la VM.
-
-Pour le TP8 (étapes 1 à 3, partie Lilia, mode IA déclarée), nous avons utilisé Claude Code (Anthropic) pour : écrire `src/velov/api/security.py` et `tests/test_security.py` ; adapter compose, `.env.example`, Locust, `velov.replay` et la CI ; écrire `infra/secrets.tf` ; lancer gitleaks, Docker, Terraform et les commandes AWS ; déployer sur la VM ; rédiger cette section du README.
-
-Vérifications faites : 51 tests et Ruff en local, CI verte ; `terraform plan` relu avant chaque apply (5 créations, 1 modification, 1 destruction, celle de l'ancienne révision de la définition de tâche) ; 401 / 401 / 200 mesurés en local, sur la VM par le proxy HTTPS et sur Fargate ; absence de la clé dans la définition de tâche, dans le state et dans les fichiers suivis.
-
-Corrections : un premier test de la CI contenait une fausse clé écrite en dur, que gitleaks signalait ; elle est maintenant générée à l'exécution. Le contrôle de `docker history` n'avait d'abord aucune exception et aurait échoué sur `GPG_KEY` de l'image de base ; l'exception est désormais documentée. Le premier test sur Fargate (200 sans clé) visait une tâche de l'ancienne révision : refait après `aws ecs wait services-stable`.
-
-Pour le TP8 (étape 4), nous avons utilisé Codex pour relire les éléments IAM/S3 et structurer
-ce compte rendu. Les résultats ci-dessous ont été relevés dans le terminal par le binôme ;
-la mise en forme du README ne constitue pas une nouvelle exécution des tests.
-
 ## TP8 – Étape 4 : Sécurisation IAM et S3
 
 - Date : 10/12/2026
@@ -872,5 +813,74 @@ Le teardown réel du binôme B11 a été exécuté le 10/12/2026 dans `eu-north-
 Le [compte rendu](docs/teardown.md) détaille les suppressions, l’erreur CLI S3 contournée
 avec boto3, les résultats et les contrôles restant à terminer. Les rôles IAM sont absents ;
 le contrôle tags doit encore devenir vide après les suppressions asynchrones.
-La capture datée et la vérification Tag Editor demandées pour le rendu restent à joindre.
+Contrôle refait le 10/12 à 14:53 UTC ([teardown.md](docs/teardown.md)) : plus aucune ressource n'existe ;
+il reste 7 entrées d'index de tags pour des ressources supprimées ou INACTIVE. La capture datée Tag Editor
+(`docs/teardown.png`) se fait dès que `scripts/verif_teardown.sh` affiche une liste de tags vide.
 Aucun teardown de la VM ni changement de l’alerte budget n’a été effectué.
+
+## Structure
+
+```
+src/velov/
+  data.py          simulateur de données (remplacé par l'open data en S3, même schéma)
+  features.py      features partagées entraînement / API (anti training-serving skew)
+  ingest.py        collecte du flux GBFS vers data/bronze, idempotente (S3)
+  contract.py      contrat Pandera de la table d'entraînement (S3)
+  flow.py          flow Prefect : ingestion, dbt, contrat (S3)
+  train.py         entraînement, baseline, paquet model.joblib + metadata.json
+  export_onnx.py   export ONNX vérifié ligne à ligne, servi avec MODEL_FORMAT=onnx (S5)
+  tracking.py      run MLflow, registre, alias (S4)
+  promote.py       règle de promotion challenger / champion (S4)
+  export.py        version du registre -> models/ avant le build (S4)
+  retrain.py       réentraînement : entraîner, enregistrer, décider (S4)
+  replay.py        rejoue une semaine d'observations contre l'API (S6)
+  monitor.py       dérive et erreur réelle sur les prédictions journalisées (S6)
+  api/main.py      FastAPI : /health, /ready, /v1/model, /v1/predict, /v1/predict/batch, /metrics
+  api/schemas.py   contrat d'entrée / sortie (Pydantic)
+  api/storage.py   journalisation des prédictions (S2)
+  api/model_source.py  modèle local (MODEL_DIR) ou sur S3 (MODEL_URI) (TP7)
+  api/security.py  clé d'API X-API-Key, refus de démarrer sans clé (TP8)
+tests/             pytest (features, API, sécurité, métriques, monitoring, ONNX, ingestion, contrat, modèle, registre)
+.github/workflows/ CI : lint, tests, scan de secrets, image (/ready, 401/200, docker history)
+docs/              model card, runbook, exigences, architecture C4, coûts (TP7), teardown (TP8), ADR 0001 à 0005,
+                   extension (TP6), historique des TP1 à TP4
+infra/             Terraform : ECR, S3, IAM, réseau, journaux, ECS Fargate, secret (TP7, TP8)
+deploy/            gabarits AWS du cours : définition de tâche, politiques IAM et S3 (TP7, TP8)
+docker/            Nginx (proxy TLS), Prometheus (scrape et alertes), Grafana et son tableau de bord (TP6)
+loadtest/          Locust : scénario, paliers, résumé (TP5)
+scripts/           release VM, certificat TLS, htpasswd, rôle lecture seule, gabarits, IP de la tâche,
+                   teardown AWS, benchmarks de latence et de quantization
+velov_dbt/         projet dbt : silver (stg_*), gold (station_hourly), tests, contrat (S3)
+data/fixtures/     bronze de démonstration, régénérable avec scripts/make_fixtures.py (S3)
+exercices/         démo pickle (S1), audit, debug et conformité Docker (S2), audit SQL (S3), audit d'un test de charge (S5)
+```
+
+## Usage de l'IA générative
+
+Chaque activité indique son mode : **sans IA**, **IA déclarée** ou **IA imposée**.
+En mode IA déclarée, ajoutez dans la description de vos commits ou de votre rendu :
+outil utilisé, ce que vous lui avez demandé, ce que vous avez vérifié ou corrigé.
+
+Pour ce TP5, nous avons utilisé Codex pour comprendre les consignes, préparer les commandes Docker et Locust, structurer le README et le runbook en français, générer le script de benchmark et le graphique à partir des résultats CSV.
+
+Nous avons exécuté les tests de charge et les benchmarks sur notre poste. Les tableaux utilisent les mesures réellement obtenues.
+
+Nous avons corrigé le protocole en arrêtant MLflow avant la campagne retenue. Les relevés CPU de Locust effectués ultérieurement ont été distingués de la campagne initiale pour ne pas attribuer des observations à une autre mesure. Nous avons également distingué le temps d’un appel HTTP isolé des percentiles mesurés sous charge.
+
+Le script de benchmark a été vérifié avec Ruff et par comparaison de ses réponses avec celles de _predict(). Les conclusions restent limitées à la configuration locale mesurée.
+
+Pour le TP7 (étapes 3 et 4, partie Lilia), nous avons utilisé Claude Code (Anthropic) pour écrire la partie Terraform de l'étape 3 (`infra/iam.tf`, `logs.tf`, `network.tf`, `ecs.tf`), lancer et lire les commandes AWS, exécuter Locust, récupérer les prix dans la liste de prix publique AWS et rédiger `docs/couts.md` et l'ADR 0003.
+
+Vérifications faites : `terraform validate` et `fmt -check` ; un `terraform plan` relu avant l'apply (11 créations, 0 modification, 0 destruction sur les ressources de l'étape 1-2) ; après l'apply, `runningCount` à 1, `/ready` et `/v1/model` en 200, une prédiction et les journaux de démarrage dans `/velov/b11`. Chaque chiffre de `docs/couts.md` vient soit d'une mesure (Locust, `curl`, `describe-images`, taille réelle des lignes de journal), soit de la liste de prix publiée le 25/11/2026 ; chaque calcul a été refait par script.
+
+Corrections : la région `eu-west-3` de l'énoncé est refusée par une politique de l'organisation sur ce compte, nous sommes passés à `eu-north-1` ; le volume de journaux a d'abord été estimé à 100 octets par requête, puis remplacé par la mesure (93 octets) ; l'ADR indique que Lambda est moins chère que Fargate à faible trafic, au lieu de l'écarter pour son prix. Le premier modèle servi (`models/v0`, entraîné en local, sans référence au registre) a été remplacé par le champion v3 du registre MLflow local du TP4, exporté avec `python -m velov.export --alias champion` (empreinte vérifiée), testé en local avec `MODEL_URI` puis sur Fargate (`/v1/model` affiche `registry.version = 3`). La VM n'étant pas joignable en télétravail, ce champion reste à comparer à celui du registre de la VM.
+
+Pour le TP8 (étapes 1 à 3, partie Lilia, mode IA déclarée), nous avons utilisé Claude Code (Anthropic) pour : écrire `src/velov/api/security.py` et `tests/test_security.py` ; adapter compose, `.env.example`, Locust, `velov.replay` et la CI ; écrire `infra/secrets.tf` ; lancer gitleaks, Docker, Terraform et les commandes AWS ; déployer sur la VM ; rédiger cette section du README.
+
+Vérifications faites : 51 tests et Ruff en local, CI verte ; `terraform plan` relu avant chaque apply (5 créations, 1 modification, 1 destruction, celle de l'ancienne révision de la définition de tâche) ; 401 / 401 / 200 mesurés en local, sur la VM par le proxy HTTPS et sur Fargate ; absence de la clé dans la définition de tâche, dans le state et dans les fichiers suivis.
+
+Corrections : un premier test de la CI contenait une fausse clé écrite en dur, que gitleaks signalait ; elle est maintenant générée à l'exécution. Le contrôle de `docker history` n'avait d'abord aucune exception et aurait échoué sur `GPG_KEY` de l'image de base ; l'exception est désormais documentée. Le premier test sur Fargate (200 sans clé) visait une tâche de l'ancienne révision : refait après `aws ecs wait services-stable`.
+
+Pour le TP8 (étape 4), nous avons utilisé Codex pour relire les éléments IAM/S3 et structurer
+ce compte rendu. Les résultats ci-dessous ont été relevés dans le terminal par le binôme ;
+la mise en forme du README ne constitue pas une nouvelle exécution des tests.

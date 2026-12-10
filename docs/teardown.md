@@ -44,7 +44,44 @@ aws iam list-roles --query "Roles[?starts_with(RoleName, 'velov-')].RoleName" --
 
 Il reste à joindre la capture datée demandée par le sujet (`docs/teardown.png`) et à
 vérifier la console Tag Editor. Aucun résultat de console ni capture n’est inventé ici.
-Les preuves et les modifications restent à versionner pour le rendu final.
+
+## Contrôle du 10/12/2026, 14:53 UTC (Lilia)
+
+Relancé avec [scripts/verif_teardown.sh](../scripts/verif_teardown.sh) (lectures seulement) :
+
+```text
+## API de tags (Project=velov, Owner=b11)        7 ARN (10 à 14:02 et à 14:30 UTC)
+## Rôles IAM velov-*                             []
+## Recherche directe par service
+clusters ECS actifs, définitions de tâche ACTIVE, dépôts ECR, buckets S3, secrets (même en
+attente de suppression), journaux /velov, groupes de sécurité velov, interfaces réseau velov,
+IP élastiques : aucun
+budgets : velov-b11-tp7 (conservé jusqu'à fin janvier, comme le demande le sujet)
+
+## État réel de chaque ARN encore indexé
+security-group-rule/sgr-0689391d125022d36      n'existe plus (InvalidSecurityGroupRuleId.NotFound)
+security-group-rule/sgr-039b1b72a2665de8b      n'existe plus (InvalidSecurityGroupRuleId.NotFound)
+security-group-rule/sgr-00f0ce1ac26d275f0      n'existe plus (InvalidSecurityGroupRuleId.NotFound)
+security-group-rule/sgr-03967929f00dfe6da      n'existe plus (InvalidSecurityGroupRuleId.NotFound)
+cluster/velov-b11                              INACTIVE
+service/velov-b11/api                          INACTIVE
+task/velov-b11/5371af49e9c843b5a3f6f3306f09b9b6  STOPPED
+```
+
+**Lecture.** Plus aucune ressource n'existe ni ne coûte : les 7 ARN restants sont des entrées
+d'index de l'API de tags pour des ressources supprimées (règles introuvables) ou terminées
+(cluster et service INACTIVE, tâche STOPPED). L'index se vide de lui-même : les trois définitions de
+tâche, encore listées à 14:30, en sont sorties à 14:53. La condition du sujet « deux listes vides »
+n'est donc **pas encore** remplie pour la liste des tags ; la liste des rôles IAM l'est.
+
+**Pour terminer la preuve** (aucune ressource à recréer, rien à laisser allumé) :
+
+1. Relancer `B=b11 bash scripts/verif_teardown.sh` jusqu'à ce que la section « API de tags »
+   affiche `<vide>`.
+2. Faire alors la capture de la console **Tag Editor** (région `eu-north-1`, tags `Project=velov`
+   et `Owner=b11`, liste vide, date visible) et la commiter en `docs/teardown.png`.
+3. Si l'index n'est toujours pas vide le jour du rendu : plan B du sujet (TP8 · 11), ce relevé
+   ligne par ligne, avec la capture de la liste telle qu'elle est.
 
 ## IA déclarée
 

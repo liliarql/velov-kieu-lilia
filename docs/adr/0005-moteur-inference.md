@@ -1,4 +1,8 @@
-# ADR-0003 : Moteur d'inférence du modèle Vélo'v
+# ADR-0005 : Moteur d'inférence du modèle Vélo'v
+
+> Exemple d'ADR fourni par le cours (tag `s5-end`), publié sous le numéro 0003. Renuméroté 0005 dans ce
+> dépôt, où 0003 est notre ADR de déploiement cloud. Les chiffres ci-dessous sont ceux de la machine de
+> l'équipe pédagogique ; nos propres mesures TP5 sont dans le README (section « Performance (TP5) »).
 
 - Statut : accepté
 - Date : 2026-11-16
