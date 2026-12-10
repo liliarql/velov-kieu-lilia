@@ -1,0 +1,8 @@
+date=2026-12-08
+cible=tâche ECS Fargate velov-b11/api, eu-north-1, 0,5 vCPU (IP publique éphémère, non conservée)
+image=velov-api-b11:2604804
+model=s3://velov-models-b11/models/v0 (modèle provisoire, sans registre)
+poste=télétravail (latence réseau poste -> Stockholm incluse)
+paliers=10 (-r 2) puis 25 (-r 5) usagers, 2 min chacun
+commande=locust -f loadtest/locustfile.py --headless -u N -r R -t 2m --host http://$IP:8000 --csv results/cloud-fargate-v0/uN
+locust=2.47.0
