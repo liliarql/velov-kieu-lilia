@@ -698,8 +698,8 @@ Référence : TP8 slide 7, « écrire ce qu’on a décidé ».
 | Livrable | Contenu |
 |---|---|
 | [ADR 0004](docs/adr/0004-securite.md) | Clé d’API face à OAuth2/mTLS ; Secrets Manager face à Parameter Store ; limites et critères de révision |
-| [Runbook : clé divulguée](docs/runbook.md#7-incident-clé-divulguée-tp8) | Symptôme, diagnostic, action, vérification et escalade pour VM et cloud |
-| [Model card : limites et données](docs/model_card.md#8-limites-et-données--revue-tp8) | Pas de données personnelles d’abonné dans le pipeline actuel ; changements requis si des trajets sont ajoutés |
+| [Runbook : clé divulguée](docs/runbook.md#11-incident-clé-divulguée-tp8) | Symptôme, diagnostic, action, vérification et escalade pour VM et cloud |
+| [Model card : limites et données](docs/model_card.md#9-limites-et-données--revue-tp8) | Pas de données personnelles d’abonné dans le pipeline actuel ; changements requis si des trajets sont ajoutés |
 | [Exigences EX-22 à EX-25](docs/exigences.md#suivi-tp7tp8--ex-22-à-ex-25) | Liens vers les preuves et distinction entre code, résultats rapportés et vérifications déployées |
 
 Ces documents décrivent la décision et les procédures ; ils ne constituent pas une preuve
@@ -720,3 +720,29 @@ avec boto3, les résultats et les contrôles restant à terminer. Les rôles IAM
 le contrôle tags doit encore devenir vide après les suppressions asynchrones.
 La capture datée et la vérification Tag Editor demandées pour le rendu restent à joindre.
 Aucun teardown de la VM ni changement de l’alerte budget n’a été effectué.
+
+
+## Intégration de la base TP6 complète dans TP8
+
+La branche TP8 conserve l’ascendance du tag `tp7` et intègre également `origin/tp6-lilia`
+(commit `91b46ff`, incluant le rendu TP6 `0894f12`). Les deux historiques étaient divergents :
+le nom TP7 ne garantissait pas la présence des compléments TP6 de Lilia.
+
+Éléments récupérés : proxy TLS et accès protégés à Grafana/Prometheus, dashboard versionné,
+alertes SLI/burn-rate, mesure de dérive, tests de métriques/monitoring et export ONNX optionnel.
+Les protections par clé d’API, le chargement du modèle S3, les documents et les preuves de
+teardown TP8 sont conservés. Les mesures TP5 locales antérieures restent archivées dans le
+[runbook](docs/runbook.md#12-archive-du-protocole-local-tp5) ; les résultats TP6 importés sont
+ceux rapportés par Lilia, pas de nouvelles mesures exécutées lors de l’intégration.
+
+Les procédures d’exploitation TP6 figurent dans le [runbook](docs/runbook.md) ; l’incident
+[clé divulguée](docs/runbook.md#11-incident-clé-divulguée-tp8) et la section
+[limites et données](docs/model_card.md#9-limites-et-données--revue-tp8) restent spécifiques au TP8.
+Cette intégration ne recrée aucune ressource AWS et ne constitue pas un nouveau déploiement VM.
+
+IA déclarée : Codex a comparé les historiques, résolu les conflits en conservant les acquis
+TP7/TP8, adapté le test ONNX à l’authentification et vérifié la cohérence du code fusionné.
+
+Vérifications de l’intégration : **66 tests passés** (dont ONNX, sécurité, métriques et
+monitoring), Ruff lint/format conformes, YAML/JSON de monitoring valides et syntaxe des
+scripts shell vérifiée. Aucun test de déploiement Docker/VM/AWS n’a été exécuté ici.

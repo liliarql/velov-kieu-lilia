@@ -26,6 +26,9 @@ qui dit oui ou non.
 | EX-16 | L'API a un SLO de latence écrit, vérifié par un test de charge | SLO et capacité mesurée dans le runbook ; tableau des paliers Locust et courbe de saturation dans le README, avec machine et protocole | S5 |
 | EX-17 | Une optimisation du modèle n'est servie qu'avec son triplet mesuré | Écart de prédiction ou précision, taille et latence avant et après, dans un ADR | S5 |
 | EX-18 | Le remplacement du modèle suit une stratégie et des critères de retour arrière écrits d'avance | Section du runbook : stratégie, signaux, seuils, commande de retour arrière | S5 |
+| EX-19 | Le service n'est joignable qu'en HTTPS, par le proxy | Port 8000 fermé vu du poste ; /ready en 200 avec --cacert ; /metrics en 404 ; clé privée hors de git | S6 |
+| EX-20 | Le SLO d'EX-16 est suivi en continu et une alerte prévient quand il est menacé | Règle d'enregistrement du SLI, alertes vérifiées par promtool, tableau de bord versionné dans le dépôt | S6 |
+| EX-21 | La dérive et l'erreur réelle sont mesurées sur les prédictions journalisées | Rapport velov.monitor commenté ; MAE face à la persistance ; conduite à tenir dans le runbook | S6 |
 
 ## Conventions associées
 
@@ -41,10 +44,9 @@ Chaque rendu indique, dans son README, les exigences couvertes et la preuve asso
 Les sessions suivantes ajoutent des moyens de vérification (CI, monitoring, scan), pas de nouvelles exigences
 sans qu'elles soient inscrites ici.
 
-
 ## Suivi TP7/TP8 — EX-22 à EX-25
 
-La slide 7 du [TP8](../references/TP8.pptx) demande EX-22 à EX-25 avec leurs preuves, mais
+La slide 7 du sujet TP8 demande EX-22 à EX-25 avec leurs preuves, mais
 ne donne pas leurs libellés détaillés. EX-22 est déjà référencée dans le rapport de coûts ;
 les libellés EX-23 à EX-25 ci-dessous sont une correspondance de travail du binôme aux
 étapes de sécurité, à aligner sur le référentiel S8 si celui-ci précise une autre numérotation.
@@ -56,7 +58,7 @@ les libellés EX-23 à EX-25 ci-dessous sont une correspondance de travail du bi
 | EX-24 | Secret hors dépôt/image et injecté dans Fargate | [CI secrets](../.github/workflows/ci.yml), [Secrets Manager Terraform](../infra/secrets.tf), [task definition](../deploy/ecs/taskdef.json), [politique d’exécution](../deploy/ecs/secret-policy.json). Vérifier le résultat CI et la révision effectivement déployée pour la preuve opérationnelle. |
 | EX-25 | Permissions de tâche limitées et bucket verrouillé | [Résultats étape 4](../README.md#tp8--étape-4--sécurisation-iam-et-s3) : simulation `allowed/implicitDeny/implicitDeny`, versioning Enabled et refus HTTP ; [politique S3](../deploy/s3/bucket-policy.json), [blocage public Terraform](../infra/s3.tf). Résultats terminal rapportés par le binôme. |
 
-Décisions et exploitation : [ADR 0004](adr/0004-securite.md), [incident clé divulguée](runbook.md#7-incident-clé-divulguée-tp8),
-[limites et données](model_card.md#8-limites-et-données--revue-tp8).
+Décisions et exploitation : [ADR 0004](adr/0004-securite.md), [incident clé divulguée](runbook.md#11-incident-clé-divulguée-tp8),
+[limites et données](model_card.md#9-limites-et-données--revue-tp8).
 La preuve datée du teardown reste un livrable distinct à produire après suppression réelle ;
 elle n’est pas revendiquée par cette mise à jour documentaire.
