@@ -46,8 +46,37 @@ MODEL_URI=s3://velov-models-$B/models/v$MODEL_VERSION uvicorn velov.api.main:app
 
 Reporter `MODEL_VERSION` dans `deploy/env.sh`.
 
+## Redéployer depuis zéro avec Terraform (ADR 0006)
+
+Toute l'infrastructure est dans `infra/` ; seul le bucket de l'état Terraform est créé à part, par
+`infra/bootstrap/`, parce qu'il doit exister avant le premier `terraform init`. Vérifié le 10/12/2026
+par un `plan` contre le compte (lecture seule) : 5 créations pour le bootstrap, 21 pour `infra/`.
+
+```bash
+. deploy/env.sh                                    # B, AWS_REGION, PATH vers aws ; profil AWS "velov"
+cd infra/bootstrap && terraform init && terraform apply && cd ../..   # 1. bucket d'état (une fois)
+cd infra
+# terraform.tfvars (ignoré par git) : binome = "b11", allowed_cidrs = ["<IP de la salle>/32"]
+terraform init && terraform apply                  # 2. ECR, S3, IAM, secret, réseau, cluster ; 0 tâche
+cd ..
+# 3. l'image : ECR est vide après un apply sur un compte neuf (tags immuables = commit court)
+TAG=$(git rev-parse --short HEAD); docker build -t "$IMG:$TAG" . && docker push "$IMG:$TAG"
+# 4. le modèle : le champion exporté du registre (section « Étape 2 » ci-dessus)
+aws s3 sync export/champion "s3://velov-models-$B/models/v$MODEL_VERSION/"
+# 5. la tâche, avec l'image et le modèle qu'on vient de publier
+cd infra && terraform apply -var image_tag="$TAG" -var model_version="$MODEL_VERSION" -var desired_count=1
+aws ecs wait services-stable --cluster "velov-$B" --services api && cd .. && ./scripts/task_ip.sh
+```
+
+L'ordre compte : avec `desired_count=1` avant les étapes 3 et 4, la tâche échoue (image ou modèle
+introuvable) et ECS la relance en boucle.
+
 ## Fin de séance et teardown
 
-- Fin du TP7 : `aws ecs update-service --cluster velov-$B --service api --desired-count 0`.
-- Fin du TP8 : `./scripts/teardown.sh --dry-run`, relire, puis `./scripts/teardown.sh`.
+- Fin de séance : `terraform apply` dans `infra/` sans `-var desired_count` (0 tâche par défaut).
+- Fin de projet, avec Terraform : `terraform destroy` dans `infra/` (buckets vidés, versions comprises,
+  grâce à `force_destroy` ; secret supprimé sans délai), puis `terraform destroy` dans `infra/bootstrap/`.
+  Vérifier ensuite avec `B=b11 bash scripts/verif_teardown.sh`.
+- Sans Terraform (état perdu) : `./scripts/teardown.sh --dry-run`, relire, puis `./scripts/teardown.sh`.
+  C'est ce qui a été fait le 10/12/2026 : le bucket d'état a été supprimé avec le reste, d'où le bootstrap.
 - `./scripts/task_ip.sh` donne l'IP publique de la tâche en cours.

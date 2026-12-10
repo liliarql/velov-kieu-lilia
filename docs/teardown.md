@@ -20,6 +20,11 @@ Le backend Terraform a été supprimé : ne pas relancer `terraform apply` avec 
 configuration sans préparer explicitement un nouveau backend. Aucune ressource de la VM
 n’a été supprimée.
 
+Mise à jour du 10/12 (ADR 0006) : le nouveau backend se prépare avec `infra/bootstrap`, qui recrée
+le bucket d'état ; `infra/` reproduit ensuite toute l'infrastructure (plans vérifiés : 5 puis 21
+créations). Ne le faire qu'**après** la capture `docs/teardown.png` : les ressources recréées portent
+les tags `Project=velov` et `Owner=b11` et réapparaîtraient dans le contrôle.
+
 ## Vérification
 
 - [Résultat tags et IAM horodaté](teardown-verification.json).

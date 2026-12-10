@@ -25,6 +25,6 @@ Documents propres à nos branches, absents de la référence, conservés tels qu
 | [validation-tp3.md](tp3/validation-tp3.md), [validation-tp3-results.txt](tp3/validation-tp3-results.txt) | `tp3-minh-dung` | Validation depuis un clone propre et résultats H+1 |
 | [preparation-orale-tp3.md](tp3/preparation-orale-tp3.md) | `tp3-minh-dung` | Préparation de l'oral du TP3 |
 
-Ces ADR portent le numéro 0002 de l'époque ; les ADR en vigueur sont dans `docs/adr/` (0001 à 0005).
+Ces ADR portent le numéro 0002 de l'époque ; les ADR en vigueur sont dans `docs/adr/` (0001 à 0006).
 Les fichiers bronze de démonstration du TP3 (`data/demo/`) ne sont pas recopiés : la référence fournit
 `data/fixtures/`, régénérable avec `scripts/make_fixtures.py`.

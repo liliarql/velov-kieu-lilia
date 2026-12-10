@@ -600,7 +600,7 @@ modèle lu sur S3 (`MODEL_URI`). Toute l'infrastructure est décrite en **Terraf
 | Décision | Fargate plutôt que Lambda ou un batch : [docs/adr/0003-deploiement-cloud.md](docs/adr/0003-deploiement-cloud.md) |
 
 ```bash
-cd infra
+cd infra/bootstrap && terraform init && terraform apply && cd ..   # une fois : bucket de l'état (ADR 0006)
 # terraform.tfvars (ignoré par git) : binome = "b11", allowed_cidrs = ["<IP de la salle>/32"]
 terraform init                                  # -upgrade après un changement de provider
 terraform plan -var desired_count=1             # toujours relire le plan avant l'apply
@@ -608,6 +608,12 @@ terraform apply -var desired_count=1            # 1 tâche pendant la séance
 cd .. && . deploy/env.sh && ./scripts/task_ip.sh   # IP publique de la tâche (change à chaque démarrage)
 cd infra && terraform apply                     # fin de séance : desired_count = 0 par défaut
 ```
+
+Après le teardown du TP8, Terraform reste utilisable : `infra/bootstrap` recrée le bucket d'état, puis
+`infra/` recrée toute l'infrastructure, étape 4 du TP8 comprise (versioning et refus hors TLS du bucket
+des modèles). `plan` vérifié le 10/12/2026 contre le compte, sans rien créer : 5 puis 21 créations.
+Procédure complète (image, modèle, tâche) et teardown par `terraform destroy` :
+[deploy/README.md](deploy/README.md), décision : [ADR 0006](docs/adr/0006-infrastructure-terraform.md).
 
 ## Sécurité (TP8)
 
@@ -860,9 +866,10 @@ src/velov/
   api/security.py  clé d'API X-API-Key, refus de démarrer sans clé (TP8)
 tests/             pytest (features, API, sécurité, métriques, monitoring, ONNX, ingestion, contrat, modèle, registre)
 .github/workflows/ CI : lint, tests, scan de secrets, image (/ready, 401/200, docker history)
-docs/              model card, runbook, exigences, architecture C4, coûts (TP7), teardown (TP8), ADR 0001 à 0005,
+docs/              model card, runbook, exigences, architecture C4, coûts (TP7), teardown (TP8), ADR 0001 à 0006,
                    extension (TP6), historique des TP1 à TP4
-infra/             Terraform : ECR, S3, IAM, réseau, journaux, ECS Fargate, secret (TP7, TP8)
+infra/             Terraform : ECR, S3, IAM, réseau, journaux, ECS Fargate, secret (TP7, TP8) ;
+                   infra/bootstrap : bucket de l'état Terraform (ADR 0006)
 deploy/            gabarits AWS du cours : définition de tâche, politiques IAM et S3 (TP7, TP8)
 docker/            Nginx (proxy TLS), Prometheus (scrape et alertes), Grafana et son tableau de bord (TP6)
 loadtest/          Locust : scénario, paliers, résumé (TP5)
@@ -900,5 +907,10 @@ Vérifications faites : 51 tests et Ruff en local, CI verte ; `terraform plan` r
 Corrections : un premier test de la CI contenait une fausse clé écrite en dur, que gitleaks signalait ; elle est maintenant générée à l'exécution. Le contrôle de `docker history` n'avait d'abord aucune exception et aurait échoué sur `GPG_KEY` de l'image de base ; l'exception est désormais documentée. Le premier test sur Fargate (200 sans clé) visait une tâche de l'ancienne révision : refait après `aws ecs wait services-stable`.
 
 Pour le TP8 (étape 4), nous avons utilisé Codex pour relire les éléments IAM/S3 et structurer
-ce compte rendu. Les résultats ci-dessous ont été relevés dans le terminal par le binôme ;
+le compte rendu (section « TP8 – Étape 4 »). Les résultats ont été relevés dans le terminal par le binôme ;
 la mise en forme du README ne constitue pas une nouvelle exécution des tests.
+
+Pour Terraform après le teardown et l'ADR 0006 (Lilia, IA déclarée), nous avons utilisé Claude Code pour
+écrire `infra/bootstrap`, reporter l'étape 4 dans `infra/s3.tf` et rédiger l'ADR. Vérifications : `fmt`
+et `validate` des deux configurations, puis `plan` contre le compte avec un état local temporaire, qui ne
+crée rien (5 et 21 créations prévues). Aucun `apply` n'a été lancé, pour ne pas fausser la preuve du teardown.

@@ -12,6 +12,8 @@ terraform {
     }
   }
 
+  # État partagé dans S3, verrou natif (use_lockfile). Le bucket est créé par infra/bootstrap
+  # (à lancer une fois avant le premier `terraform init` d'ici) : voir l'ADR 0006.
   backend "s3" {
     bucket       = "velov-tfstate-b11"
     key          = "tp7/terraform.tfstate"
