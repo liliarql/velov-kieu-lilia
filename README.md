@@ -16,6 +16,7 @@ Chaque étape du cours correspond à un tag git. Absent ou bloqué : repartez du
 | `s2-end` | Image Docker multi-stage, compose API + PostgreSQL, journalisation des prédictions |
 | `s3-end` | Pipeline : collecte bronze, dbt silver et gold sur DuckDB, contrat Pandera, flow Prefect |
 | `s4-end` | Suivi MLflow, registre (alias champion / challenger), promotion, export, CI GitHub Actions |
+| `s5-end` | Test de charge Locust, décomposition de la latence, export ONNX vérifié, quantization de DistilBERT |
 
 ```bash
 git checkout s1-end          # récupérer l'état de fin de S1
@@ -111,6 +112,30 @@ python -m velov.export --alias champion --out models/
 
 La règle de promotion et la livraison du modèle sont justifiées dans `src/velov/promote.py`
 et `docs/adr/0002-livraison-du-modele.md`. La CI est dans `.github/workflows/ci.yml`.
+
+## Serving sous charge et optimisation (S5)
+
+```bash
+# depuis le POSTE, vers l'API sur la VM (jamais depuis la machine qui sert l'API)
+pip install -r requirements-loadtest.txt
+export API_KEY=<clé de l'API visée>              # depuis le TP8, sinon Locust ne mesure que des 401
+./loadtest/paliers.sh http://<ip-vm>:8000 w1      # échauffement, puis 10, 25, 50, 100, 150 usagers
+python loadtest/summary.py results/w1 --markdown  # p50, p95, p99, débit, erreurs, capacité sous le SLO
+
+# où passe le temps d'une prédiction (sans réseau)
+python scripts/bench_predict.py --n 500 --batch 1 100 1000
+
+# même modèle en ONNX : export refusé si une prédiction s'écarte de plus de 0,001 vélo
+pip install -r requirements-optim.txt
+python -m velov.export_onnx
+MODEL_FORMAT=onnx uvicorn velov.api.main:app --host 0.0.0.0 --port 8000
+
+# TP5a, en local : DistilBERT float32 contre int8 (taille, latence, précision sur SST-2)
+python scripts/bench_quantization.py
+```
+
+SLO, capacité mesurée et critères de retour arrière : `docs/runbook.md` (EX-16, EX-18).
+Choix du moteur d'inférence et son triplet mesuré : `docs/adr/0005-moteur-inference.md` (EX-17).
 
 ## Performance (TP5)
 
@@ -401,26 +426,67 @@ Le plugin pytest fourni par Locust est désactivé pour cette suite applicative 
 les campagnes Locust sont exécutées séparément avec les commandes ci-dessus.
 Le contrôle CI du commit final sur le fork reste à effectuer avant de publier le tag `tp5`.
 
-## Exploitation sur la VM (TP6)
+## Exploitation et monitoring sur la VM (S6, TP6)
 
-Sur la VM, l'API n'est plus exposée directement : un proxy Nginx la sert en **HTTPS**
-(certificat auto-signé), le port 8000 est fermé (`ports: !reset []` dans `compose.monitoring.yaml`).
-Prometheus lit `/metrics` (instrumentation `prometheus-fastapi-instrumentator`, jauge
-`velov_model_info`) et évalue les alertes de `docker/prometheus/alerts.yml` (SLI de latence
-sur `/v1/predict` sous 200 ms, taux de 5xx). Grafana affiche le tableau de bord.
+Un seul point d'entrée, en HTTPS (EX-19) ; le SLO suivi en continu, avec des alertes (EX-20) ; la dérive et
+l'erreur réelle du modèle mesurées sur les prédictions journalisées (EX-21).
 
 ```bash
-# sur la VM, une fois : COMPOSE_FILE=compose.yaml:compose.mlflow.yaml:compose.monitoring.yaml dans .env
-./scripts/make_cert.sh 192.168.1.227        # certs/velov.crt (public) + certs/velov.key (reste sur la VM)
-docker compose up -d --build                # api, db, mlflow, proxy, prometheus, grafana
+# sur la VM : certificat pour son adresse, identifiant de Prometheus, puis la stack complète
+./scripts/make_cert.sh 192.168.1.2xx
+# dans .env (voir .env.example) : COMPOSE_FILE, PUBLIC_HOST, GRAFANA_ADMIN_PASSWORD,
+# PROMETHEUS_WEB_PASSWORD, MONITOR_DB_PASSWORD
+./scripts/make_htpasswd.sh
+docker compose up -d
+./scripts/make_ro_role.sh            # rôle PostgreSQL en lecture seule pour velov.monitor
 
-# sur le poste : le certificat se copie, la clé jamais
-scp vm:~/velov-mlops/certs/velov.crt certs/
-curl --cacert certs/velov.crt https://192.168.1.227/ready
-python -m velov.replay --url https://192.168.1.227 --cacert certs/velov.crt   # trafic rejoué (API_KEY requise depuis le TP8)
+# depuis le poste : récupérer le certificat (jamais la clé), puis HTTPS seulement
+scp <user>@192.168.1.2xx:~/velov-mlops/certs/velov.crt certs/
+curl -s --cacert certs/velov.crt https://192.168.1.2xx/ready
+#   Grafana    : https://192.168.1.2xx/grafana/     (admin)
+#   Prometheus : https://192.168.1.2xx/prometheus/  (authentification basique)
+
+# rejouer une semaine (normal, froid, demenagement), puis surveiller
+pip install -r requirements-monitoring.txt
+export API_KEY=<clé du .env de la VM>   # depuis le TP8 : velov.replay envoie X-API-Key
+python -m velov.replay --url https://192.168.1.2xx --cacert certs/velov.crt --scenario normal
+export MONITOR_DATABASE_URL="postgresql+psycopg://velov_ro:<MONITOR_DB_PASSWORD>@127.0.0.1:5432/velov"   # sur la VM
+python -m velov.monitor --data data/velov_history.csv --out reports/     # code de sortie 1 si alerte
 ```
 
-Le navigateur affiche « Non sécurisé » sur `https://192.168.1.227` : le certificat est signé par
+| Pièce | Fichier |
+|---|---|
+| Proxy TLS, Grafana sous `/grafana/`, Prometheus sous `/prometheus/` (authentifié) | `docker/nginx/velov.conf`, `compose.monitoring.yaml` |
+| Métriques de l'API (seau à 0,2 s pour le SLI, `velov_model_info`) | `src/velov/api/main.py`, `tests/test_metrics.py` |
+| SLI, LatenceHorsSLO, LatenceBurnRate, Erreurs5xx, ApiInjoignable | `docker/prometheus/alerts.yml` |
+| Tableau de bord (débit, 5xx, SLI, modèle servi), provisionné | `docker/grafana/dashboards/velov.json` |
+| Dérive (Evidently) et MAE face à la persistance, globale et par station | `src/velov/monitor.py`, `tests/test_monitor.py` |
+| Conduite à tenir : alertes, dérive, sécurité | `docs/runbook.md` (sections 3, 7, 8, 9 ; clé d'API : 10) |
+| Lecture des semaines rejouées, seuils | `docs/model_card.md` (section 8) |
+
+### Mesures en local (2026-11-20, VM injoignable)
+Stack complète sur le poste (Windows 11, Docker Desktop, Compose 2.7), certificat pour `127.0.0.1`.
+
+- **Proxy** : 301, 60, 200, 404, 502 pour les cinq appels de S6 · 09 ; ports 8000, 3000, 9090, 5000 et 5432
+  refusés depuis l'adresse réseau du poste, 443 accepté ; Prometheus 401 sans identifiant.
+- **Prometheus** : cible `velov-api` UP ; `promtool check rules` : 7 règles valides ; SLI 0,98 sous charge
+  légère, 0,66 sous Locust à 10 usagers (toute la stack sur un poste) ; API arrêtée : ApiInjoignable `firing`.
+- **Grafana** : tableau dans le dossier Velov, revenu après suppression du volume `grafanadata`.
+- **Semaines rejouées** (même modèle 0.1.0, 3 340 prédictions jugées par semaine) :
+
+| Semaine | Colonnes en dérive (score) | MAE | Persist. | Ratio | Alerte |
+|---|---|---|---|---|---|
+| Normale | temperature (0,39) | 1,309 | 1,821 | 0,72 | non |
+| Froid, −15 °C | temperature (4,46) | 1,419 | 1,821 | 0,78 | non |
+| Déménagement | temperature, bikes_available (0,25), occupancy_rate (0,30), predicted_bikes (0,26) | 1,584 | 1,818 | 0,87 | stations 2, 5, 8, 11, 14, 17, 20 |
+
+Points relevés :
+- Docker Compose 2.7 **ignore `ports: !reset []`** sans erreur (il faut 2.24) : le port 8000 restait ouvert sur
+  toutes les interfaces. `compose.yaml` publie donc l'API sur `127.0.0.1` seulement, quelle que soit la version.
+- La table `predictions` contenait 26 516 lignes aléatoires des tests de charge de S5, sur les mêmes dates
+  que la semaine rejouée : `velov.monitor --depuis <début du rejeu>` les exclut sans les effacer.
+
+Le navigateur affiche « Non sécurisé » sur `https://<ip-vm>` : le certificat est signé par
 lui-même, pas par une autorité reconnue. La connexion est bien chiffrée ; c'est l'identité du
 serveur qui n'est pas garantie. `curl --cacert certs/velov.crt` la vérifie.
 
@@ -544,27 +610,30 @@ src/velov/
   contract.py      contrat Pandera de la table d'entraînement (S3)
   flow.py          flow Prefect : ingestion, dbt, contrat (S3)
   train.py         entraînement, baseline, paquet model.joblib + metadata.json
+  export_onnx.py   export ONNX vérifié ligne à ligne, servi avec MODEL_FORMAT=onnx (S5)
   tracking.py      run MLflow, registre, alias (S4)
   promote.py       règle de promotion challenger / champion (S4)
   export.py        version du registre -> models/ avant le build (S4)
   retrain.py       réentraînement : entraîner, enregistrer, décider (S4)
   replay.py        rejoue une semaine d'observations contre l'API (S6)
+  monitor.py       dérive et erreur réelle sur les prédictions journalisées (S6)
   api/main.py      FastAPI : /health, /ready, /v1/model, /v1/predict, /v1/predict/batch, /metrics
   api/schemas.py   contrat d'entrée / sortie (Pydantic)
   api/storage.py   journalisation des prédictions (S2)
   api/model_source.py  modèle local (MODEL_DIR) ou sur S3 (MODEL_URI) (TP7)
   api/security.py  clé d'API X-API-Key, refus de démarrer sans clé (TP8)
-tests/             pytest (features, API, sécurité, ingestion, contrat, qualité du modèle, registre)
+tests/             pytest (features, API, sécurité, métriques, monitoring, ONNX, ingestion, contrat, modèle, registre)
 .github/workflows/ CI : lint, tests, scan de secrets, image (/ready, 401/200, docker history)
-docs/              model card, runbook, exigences, coûts (TP7), ADR 0001 à 0003
+docs/              model card, runbook, exigences, architecture C4, coûts (TP7), teardown (TP8), ADR 0001 à 0005
 infra/             Terraform : ECR, S3, IAM, réseau, journaux, ECS Fargate, secret (TP7, TP8)
 deploy/            gabarits AWS du cours : définition de tâche, politiques IAM et S3 (TP7, TP8)
-docker/            Nginx (proxy TLS), Prometheus (scrape et alertes), Grafana (TP6)
+docker/            Nginx (proxy TLS), Prometheus (scrape et alertes), Grafana et son tableau de bord (TP6)
 loadtest/          Locust : scénario, paliers, résumé (TP5)
-scripts/           release VM, certificat TLS, rendu de gabarits, IP de la tâche, benchmark
+scripts/           release VM, certificat TLS, htpasswd, rôle lecture seule, gabarits, IP de la tâche,
+                   teardown AWS, benchmarks de latence et de quantization
 velov_dbt/         projet dbt : silver (stg_*), gold (station_hourly), tests, contrat (S3)
 data/fixtures/     bronze de démonstration, régénérable avec scripts/make_fixtures.py (S3)
-exercices/         démo pickle (S1), audit, debug et conformité Docker (S2), audit SQL (S3)
+exercices/         démo pickle (S1), audit, debug et conformité Docker (S2), audit SQL (S3), audit d'un test de charge (S5)
 ```
 
 ## Usage de l'IA générative
@@ -698,8 +767,8 @@ Référence : TP8 slide 7, « écrire ce qu’on a décidé ».
 | Livrable | Contenu |
 |---|---|
 | [ADR 0004](docs/adr/0004-securite.md) | Clé d’API face à OAuth2/mTLS ; Secrets Manager face à Parameter Store ; limites et critères de révision |
-| [Runbook : clé divulguée](docs/runbook.md#7-incident-clé-divulguée-tp8) | Symptôme, diagnostic, action, vérification et escalade pour VM et cloud |
-| [Model card : limites et données](docs/model_card.md#8-limites-et-données--revue-tp8) | Pas de données personnelles d’abonné dans le pipeline actuel ; changements requis si des trajets sont ajoutés |
+| [Runbook : clé divulguée](docs/runbook.md#10-incident-clé-divulguée-tp8) | Symptôme, diagnostic, action, vérification et escalade pour VM et cloud |
+| [Model card : limites et données](docs/model_card.md#9-limites-et-données--revue-tp8) | Pas de données personnelles d’abonné dans le pipeline actuel ; changements requis si des trajets sont ajoutés |
 | [Exigences EX-22 à EX-25](docs/exigences.md#suivi-tp7tp8--ex-22-à-ex-25) | Liens vers les preuves et distinction entre code, résultats rapportés et vérifications déployées |
 
 Ces documents décrivent la décision et les procédures ; ils ne constituent pas une preuve

@@ -26,6 +26,13 @@ qui dit oui ou non.
 | EX-16 | L'API a un SLO de latence écrit, vérifié par un test de charge | SLO et capacité mesurée dans le runbook ; tableau des paliers Locust et courbe de saturation dans le README, avec machine et protocole | S5 |
 | EX-17 | Une optimisation du modèle n'est servie qu'avec son triplet mesuré | Écart de prédiction ou précision, taille et latence avant et après, dans un ADR | S5 |
 | EX-18 | Le remplacement du modèle suit une stratégie et des critères de retour arrière écrits d'avance | Section du runbook : stratégie, signaux, seuils, commande de retour arrière | S5 |
+| EX-19 | Le service n'est joignable qu'en HTTPS, par le proxy | Port 8000 fermé vu du poste ; /ready en 200 avec --cacert ; /metrics en 404 ; clé privée hors de git | S6 |
+| EX-20 | Le SLO d'EX-16 est suivi en continu et une alerte prévient quand il est menacé | Règle d'enregistrement du SLI, alertes vérifiées par promtool, tableau de bord versionné dans le dépôt | S6 |
+| EX-21 | La dérive et l'erreur réelle sont mesurées sur les prédictions journalisées | Rapport velov.monitor commenté ; MAE face à la persistance ; conduite à tenir dans le runbook | S6 |
+| EX-22 | Le déploiement cloud est justifié, chiffré et démonté | Un ADR qui retient un service et en écarte deux par écrit ; `docs/couts.md` avec trois niveaux de trafic, chaque poste et ses hypothèses ; la preuve du teardown au 10/12 | S7 |
+| EX-23 | Aucun secret dans le dépôt ni dans l'image | gitleaks au vert sur tout l'historique, en CI ; `docker history` sans valeur secrète ; seul `.env.example` est commité | S8 |
+| EX-24 | L'API refuse tout appel de prédiction sans clé valide | 401 sans clé ou avec une mauvaise clé ; `/health` et `/ready` ouverts ; un test automatisé couvre les trois cas | S8 |
+| EX-25 | La documentation permet d'exploiter le service sans vous | Model card en sept sections, runbook avec une entrée par alerte, trois ADR au moins, schéma C4 des conteneurs | S8 |
 
 ## Conventions associées
 
@@ -44,19 +51,16 @@ sans qu'elles soient inscrites ici.
 
 ## Suivi TP7/TP8 — EX-22 à EX-25
 
-La slide 7 du [TP8](../references/TP8.pptx) demande EX-22 à EX-25 avec leurs preuves, mais
-ne donne pas leurs libellés détaillés. EX-22 est déjà référencée dans le rapport de coûts ;
-les libellés EX-23 à EX-25 ci-dessous sont une correspondance de travail du binôme aux
-étapes de sécurité, à aligner sur le référentiel S8 si celui-ci précise une autre numérotation.
+Libellés officiels : EX-22 en S7 (« Une nouvelle exigence : EX-22 »), EX-23 à EX-25 en S8
+(« Les dernières exigences »), reportés dans le tableau ci-dessus. État au 10/12/2026 :
 
-| ID | Exigence suivie | Preuve et portée |
+| ID | Preuve dans le dépôt | État |
 |---|---|---|
-| EX-22 | Déploiement cloud mesuré et coût explicité | [Coûts TP7](couts.md), [ADR cloud](adr/0003-deploiement-cloud.md). Chiffres rapportés ; aucune nouvelle mesure effectuée au TP8 étape 5. |
-| EX-23 | API métier protégée par clé, sondes accessibles sans clé | [security.py](../src/velov/api/security.py), [tests 401/200](../tests/test_security.py), [ADR sécurité](adr/0004-securite.md). Le code et les tests ne remplacent pas la démonstration VM/Fargate demandée en séance. |
-| EX-24 | Secret hors dépôt/image et injecté dans Fargate | [CI secrets](../.github/workflows/ci.yml), [Secrets Manager Terraform](../infra/secrets.tf), [task definition](../deploy/ecs/taskdef.json), [politique d’exécution](../deploy/ecs/secret-policy.json). Vérifier le résultat CI et la révision effectivement déployée pour la preuve opérationnelle. |
-| EX-25 | Permissions de tâche limitées et bucket verrouillé | [Résultats étape 4](../README.md#tp8--étape-4--sécurisation-iam-et-s3) : simulation `allowed/implicitDeny/implicitDeny`, versioning Enabled et refus HTTP ; [politique S3](../deploy/s3/bucket-policy.json), [blocage public Terraform](../infra/s3.tf). Résultats terminal rapportés par le binôme. |
+| EX-22 | [ADR 0003](adr/0003-deploiement-cloud.md) (Fargate retenu, Lambda et batch écartés) ; [coûts](couts.md) (trois niveaux de trafic, postes et hypothèses) ; [teardown](teardown.md) | Teardown exécuté le 10/12 et vérifié service par service (rien ne reste) ; capture Tag Editor vide `docs/teardown.png` à joindre dès que l'index de tags est purgé |
+| EX-23 | Job `secrets` de la [CI](../.github/workflows/ci.yml) (gitleaks, tout l'historique) ; contrôle de `docker history` dans le job `image` ; [`.env.example`](../.env.example) seul commité ; clé Fargate dans Secrets Manager en write-only ([secrets.tf](../infra/secrets.tf)), seul l'ARN dans la [définition de tâche](../deploy/ecs/taskdef.json) | Vérifié : CI verte, gitleaks sans fuite (README, section Sécurité, étape 1) |
+| EX-24 | [security.py](../src/velov/api/security.py) ; [test_security.py](../tests/test_security.py) (sans clé, mauvaise clé, bonne clé ; `/health` et `/ready` ouverts) ; deux clés distinctes, VM (`.env`) et cloud (Secrets Manager) | Vérifié le 10/12 : 401 / 401 / 200 en local, sur la VM par le proxy HTTPS et sur Fargate (README, section Sécurité) |
+| EX-25 | [Model card](model_card.md) (sections 1 à 7 remplies, plus monitoring et données) ; [runbook](runbook.md) (une entrée par alerte en section 7 : ApiInjoignable, LatenceHorsSLO, LatenceBurnRate, Erreurs5xx) ; ADR [0001](adr/0001-serialisation-modele.md), [0002](adr/0002-livraison-du-modele.md), [0003](adr/0003-deploiement-cloud.md), [0004](adr/0004-securite.md), [0005](adr/0005-moteur-inference.md) ; [schéma C4 des conteneurs](architecture.md) | Documents à jour au 10/12 ; à relire par la revue croisée |
 
-Décisions et exploitation : [ADR 0004](adr/0004-securite.md), [incident clé divulguée](runbook.md#7-incident-clé-divulguée-tp8),
-[limites et données](model_card.md#8-limites-et-données--revue-tp8).
-La preuve datée du teardown reste un livrable distinct à produire après suppression réelle ;
-elle n’est pas revendiquée par cette mise à jour documentaire.
+Compléments du TP8 qui ne sont pas des exigences : simulation IAM du rôle de tâche et verrouillage du
+bucket (README, étape 4), [ADR 0004](adr/0004-securite.md), [incident clé divulguée](runbook.md#10-incident-clé-divulguée-tp8),
+[limites et données](model_card.md#9-limites-et-données--revue-tp8).

@@ -10,5 +10,9 @@ numpy==2.4.6
 joblib==1.5.3
 sqlalchemy==2.1.1
 psycopg[binary]==3.3.6
+# Moteur ONNX, servi avec MODEL_FORMAT=onnx après python -m velov.export_onnx (S5).
+onnxruntime==1.32.0
+# Métriques Prometheus exposées sur /metrics (S6).
 prometheus-fastapi-instrumentator==8.1.0
+# Lecture du modèle sur S3 quand MODEL_URI=s3://... (TP7).
 boto3
