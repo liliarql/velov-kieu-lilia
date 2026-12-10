@@ -16,6 +16,8 @@ services:
       MODEL_DIR: /app/models
       LOG_LEVEL: INFO
       DATABASE_URL: postgresql+psycopg://velov:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant, voir .env.example}@db:5432/velov
+      # Clé attendue dans X-API-Key (TP8). Valeur dans .env, jamais dans le dépôt ni dans l'image.
+      API_KEY: ${API_KEY:?API_KEY manquant, voir .env.example}
     depends_on:
       db:
         condition: service_healthy  # attendre que Postgres accepte les connexions

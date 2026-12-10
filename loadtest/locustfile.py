@@ -13,6 +13,8 @@ Pour une courbe de saturation complète : loadtest/paliers.sh, puis loadtest/sum
 
 Variables d'environnement :
     VELOV_STATIONS   nombre de stations tirées au hasard (défaut 20, comme l'historique simulé)
+    API_KEY          clé de l'API visée (TP8), envoyée dans X-API-Key ; obligatoire, sinon le test
+                     ne mesurerait que des 401
 """
 
 from __future__ import annotations
@@ -50,6 +52,10 @@ def random_payload() -> dict:
 class AppUser(HttpUser):
     # Temps de réflexion entre deux requêtes d'un même usager.
     wait_time = between(0.5, 1.5)
+
+    def on_start(self) -> None:
+        # Lue dans l'environnement (jamais en dur ni en argument) ; KeyError si absente : voulu.
+        self.client.headers["X-API-Key"] = os.environ["API_KEY"]
 
     @task(10)
     def predict(self) -> None:

@@ -74,12 +74,29 @@ jobs:
           python -m velov.train --version 0.0.0-ci
       - name: Build de l'image
         run: docker build -t "velov-api:ci-${GITHUB_SHA::7}" .
-      - name: L'image démarre et répond sur /ready
+      - name: L'image démarre, répond sur /ready et refuse les inconnus
         run: |
-          docker run -d --name api -p 8000:8000 "velov-api:ci-${GITHUB_SHA::7}"
+          # Clé jetable, générée pour ce job : l'image n'en contient aucune et refuse de démarrer sans.
+          API_KEY=$(openssl rand -hex 32)
+          echo "::add-mask::${API_KEY}"
+          docker run -d --name api -p 8000:8000 -e API_KEY="${API_KEY}" "velov-api:ci-${GITHUB_SHA::7}"
           for i in $(seq 1 30); do
-            if curl -fs http://127.0.0.1:8000/ready; then exit 0; fi
+            if curl -fs http://127.0.0.1:8000/ready; then break; fi
+            if [ "$i" = 30 ]; then docker logs api; exit 1; fi
             sleep 1
           done
-          docker logs api
-          exit 1
+          body='{"station_id": 1, "timestamp": "2026-10-06T08:00:00+02:00", "capacity": 20,
+                 "bikes_available": 12, "temperature": 14.5, "is_raining": false}'
+          code() { curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/v1/predict \
+                     -H "Content-Type: application/json" "$@" -d "$body"; }
+          test "$(code)" = 401
+          WRONG_KEY=$(openssl rand -hex 32)  # une autre clé valide en forme, mais pas la bonne
+          test "$(code -H "X-API-Key: ${WRONG_KEY}")" = 401
+          test "$(code -H "X-API-Key: ${API_KEY}")" = 200
+      - name: Aucun secret dans les couches de l'image
+        run: |
+          # Grossier mais suffisant : un ENV ou un ARG à valeur secrète apparaît en clair dans l'historique.
+          # Seule exception : GPG_KEY de l'image de base python:*-slim, empreinte PUBLIQUE de la clé qui
+          # signe les sources de Python (ENV + la couche RUN qui vérifie l'archive avec elle).
+          ! docker history --no-trunc "velov-api:ci-${GITHUB_SHA::7}" \
+            | grep -iE "key|secret|password|token" | grep -v "GPG_KEY"

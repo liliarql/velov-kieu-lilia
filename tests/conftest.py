@@ -21,13 +21,35 @@ def model_dir(tmp_path_factory) -> Path:
     return out
 
 
+# Valeur de test, pas un secret : l'API refuse de démarrer sans API_KEY (TP8, étape 2).
+TEST_API_KEY = "cle-de-test-pas-un-secret"
+
+
+@pytest.fixture(autouse=True)
+def api_key(monkeypatch) -> str:
+    monkeypatch.setenv("API_KEY", TEST_API_KEY)
+    return TEST_API_KEY
+
+
 @pytest.fixture
-def client(model_dir, monkeypatch):
+def client(model_dir, monkeypatch, api_key):
+    """Client authentifié : chaque requête porte la bonne clé dans X-API-Key."""
     monkeypatch.setenv("MODEL_DIR", str(model_dir))
     monkeypatch.delenv("DATABASE_URL", raising=False)
     from velov.api.main import app
 
-    with TestClient(app) as c:  # le "with" déclenche le lifespan (chargement du modèle)
+    with TestClient(app, headers={"X-API-Key": api_key}) as c:  # le "with" déclenche le lifespan
+        yield c
+
+
+@pytest.fixture
+def anonymous_client(model_dir, monkeypatch):
+    """Client sans en-tête X-API-Key : un inconnu."""
+    monkeypatch.setenv("MODEL_DIR", str(model_dir))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    from velov.api.main import app
+
+    with TestClient(app) as c:
         yield c
 
 

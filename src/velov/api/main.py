@@ -4,8 +4,8 @@ Endpoints :
     GET  /health            liveness : le process répond (ne dépend pas du modèle)
     GET  /ready             readiness : le modèle est chargé, on peut recevoir du trafic
     GET  /v1/model          métadonnées du modèle servi
-    POST /v1/predict        une prédiction
-    POST /v1/predict/batch  jusqu'à 1000 prédictions
+    POST /v1/predict        une prédiction                 (en-tête X-API-Key requis)
+    POST /v1/predict/batch  jusqu'à 1000 prédictions       (en-tête X-API-Key requis)
 
 Horodatage : les timestamps entrants doivent porter un fuseau ; ils sont normalisés en UTC
 (voir schemas.py) et les réponses sont en UTC.
@@ -13,6 +13,7 @@ Horodatage : les timestamps entrants doivent porter un fuseau ; ils sont normali
 Configuration (variables d'environnement, jamais en dur dans le code) :
     MODEL_DIR     dossier contenant model.joblib et metadata.json (défaut : models)
     DATABASE_URL  optionnel ; si défini, chaque prédiction est journalisée (S2)
+    API_KEY       obligatoire ; clé attendue dans X-API-Key (TP8). Sans elle, l'API ne démarre pas.
 
 Lancement :
     uvicorn velov.api.main:app --host 0.0.0.0 --port 8000
@@ -31,7 +32,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from prometheus_client import Gauge
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -43,6 +44,7 @@ from velov.api.schemas import (
     PredictionRequest,
     PredictionResponse,
 )
+from velov.api.security import check_configured, require_key
 from velov.features import FEATURES, add_features
 from velov.train import METADATA_FILENAME, sha256_of
 
@@ -78,6 +80,8 @@ def load_model(model_dir: Path) -> tuple[object, dict]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Avant tout le reste : sans clé, on ne démarre pas (au lieu de servir une API ouverte).
+    check_configured()
     source = os.getenv("MODEL_URI") or os.getenv("MODEL_DIR", "models")
     try:
         model_dir = resolve_model_dir(os.getenv("MODEL_URI"), os.getenv("MODEL_DIR", "models"))
@@ -181,14 +185,19 @@ def _log(items: list[PredictionRequest], responses: list[PredictionResponse]) ->
         logger.exception("Échec de la journalisation des prédictions")
 
 
-@app.post("/v1/predict", response_model=PredictionResponse, tags=["model"])
+@app.post("/v1/predict", response_model=PredictionResponse, tags=["model"], dependencies=[Depends(require_key)])
 def predict(payload: PredictionRequest) -> PredictionResponse:
     response = _predict([payload])
     _log([payload], response)
     return response[0]
 
 
-@app.post("/v1/predict/batch", response_model=BatchPredictionResponse, tags=["model"])
+@app.post(
+    "/v1/predict/batch",
+    response_model=BatchPredictionResponse,
+    tags=["model"],
+    dependencies=[Depends(require_key)],
+)
 def predict_batch(payload: BatchPredictionRequest) -> BatchPredictionResponse:
     responses = _predict(payload.items)
     _log(payload.items, responses)

@@ -39,10 +39,12 @@ pytest                               # tests
 uvicorn velov.api.main:app --reload  # API sur http://127.0.0.1:8000/docs (--reload : en dev uniquement)
 ```
 
-Exemple d'appel :
+Exemple d'appel (les routes `/v1/predict*` exigent la clé d'API, voir `.env.example`) :
 
 ```bash
+export API_KEY=$(openssl rand -hex 32)   # à fixer AVANT de lancer uvicorn : sans clé, l'API ne démarre pas
 curl -X POST http://127.0.0.1:8000/v1/predict \
+  -H "X-API-Key: $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"station_id": 3, "timestamp": "2026-10-06T08:00:00+02:00", "capacity": 20,
        "bikes_available": 12, "temperature": 14.5, "is_raining": false}'
