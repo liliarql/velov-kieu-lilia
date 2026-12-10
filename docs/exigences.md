@@ -40,3 +40,23 @@ qui dit oui ou non.
 Chaque rendu indique, dans son README, les exigences couvertes et la preuve associée (test, commande, capture).
 Les sessions suivantes ajoutent des moyens de vérification (CI, monitoring, scan), pas de nouvelles exigences
 sans qu'elles soient inscrites ici.
+
+
+## Suivi TP7/TP8 — EX-22 à EX-25
+
+La slide 7 du [TP8](../references/TP8.pptx) demande EX-22 à EX-25 avec leurs preuves, mais
+ne donne pas leurs libellés détaillés. EX-22 est déjà référencée dans le rapport de coûts ;
+les libellés EX-23 à EX-25 ci-dessous sont une correspondance de travail du binôme aux
+étapes de sécurité, à aligner sur le référentiel S8 si celui-ci précise une autre numérotation.
+
+| ID | Exigence suivie | Preuve et portée |
+|---|---|---|
+| EX-22 | Déploiement cloud mesuré et coût explicité | [Coûts TP7](couts.md), [ADR cloud](adr/0003-deploiement-cloud.md). Chiffres rapportés ; aucune nouvelle mesure effectuée au TP8 étape 5. |
+| EX-23 | API métier protégée par clé, sondes accessibles sans clé | [security.py](../src/velov/api/security.py), [tests 401/200](../tests/test_security.py), [ADR sécurité](adr/0004-securite.md). Le code et les tests ne remplacent pas la démonstration VM/Fargate demandée en séance. |
+| EX-24 | Secret hors dépôt/image et injecté dans Fargate | [CI secrets](../.github/workflows/ci.yml), [Secrets Manager Terraform](../infra/secrets.tf), [task definition](../deploy/ecs/taskdef.json), [politique d’exécution](../deploy/ecs/secret-policy.json). Vérifier le résultat CI et la révision effectivement déployée pour la preuve opérationnelle. |
+| EX-25 | Permissions de tâche limitées et bucket verrouillé | [Résultats étape 4](../README.md#tp8--étape-4--sécurisation-iam-et-s3) : simulation `allowed/implicitDeny/implicitDeny`, versioning Enabled et refus HTTP ; [politique S3](../deploy/s3/bucket-policy.json), [blocage public Terraform](../infra/s3.tf). Résultats terminal rapportés par le binôme. |
+
+Décisions et exploitation : [ADR 0004](adr/0004-securite.md), [incident clé divulguée](runbook.md#7-incident-clé-divulguée-tp8),
+[limites et données](model_card.md#8-limites-et-données--revue-tp8).
+La preuve datée du teardown reste un livrable distinct à produire après suppression réelle ;
+elle n’est pas revendiquée par cette mise à jour documentaire.

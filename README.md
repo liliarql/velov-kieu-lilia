@@ -435,3 +435,131 @@ Pour le TP7 (étapes 3 et 4, partie Lilia), nous avons utilisé Claude Code (Ant
 Vérifications faites : `terraform validate` et `fmt -check` ; un `terraform plan` relu avant l'apply (11 créations, 0 modification, 0 destruction sur les ressources de l'étape 1-2) ; après l'apply, `runningCount` à 1, `/ready` et `/v1/model` en 200, une prédiction et les journaux de démarrage dans `/velov/b11`. Chaque chiffre de `docs/couts.md` vient soit d'une mesure (Locust, `curl`, `describe-images`, taille réelle des lignes de journal), soit de la liste de prix publiée le 25/11/2026 ; chaque calcul a été refait par script.
 
 Corrections : la région `eu-west-3` de l'énoncé est refusée par une politique de l'organisation sur ce compte, nous sommes passés à `eu-north-1` ; le volume de journaux a d'abord été estimé à 100 octets par requête, puis remplacé par la mesure (93 octets) ; l'ADR indique que Lambda est moins chère que Fargate à faible trafic, au lieu de l'écarter pour son prix. Le premier modèle servi (`models/v0`, entraîné en local, sans référence au registre) a été remplacé par le champion v3 du registre MLflow local du TP4, exporté avec `python -m velov.export --alias champion` (empreinte vérifiée), testé en local avec `MODEL_URI` puis sur Fargate (`/v1/model` affiche `registry.version = 3`). La VM n'étant pas joignable en télétravail, ce champion reste à comparer à celui du registre de la VM.
+
+Pour le TP8 (étape 4), nous avons utilisé Codex pour relire les éléments IAM/S3 et structurer
+ce compte rendu. Les résultats ci-dessous ont été relevés dans le terminal par le binôme ;
+la mise en forme du README ne constitue pas une nouvelle exécution des tests.
+
+## TP8 – Étape 4 : Sécurisation IAM et S3
+
+- Date : 10/12/2026
+- Binôme : B11
+- Région AWS : `eu-north-1`
+- Consigne : « rôle de tâche prouvé par un refus, bucket verrouillé ».
+
+### 4.1 – Vérification du principe du moindre privilège
+
+La simulation IAM a été exécutée dans le terminal pour le rôle `velov-task-b11`, avec
+les contextes `aws:RequestedRegion=eu-north-1` et `aws:SecureTransport=true`.
+
+| Action simulée | Résultat relevé |
+|---|---|
+| `s3:GetObject` | `allowed` |
+| `s3:PutObject` | `implicitDeny` |
+| `s3:DeleteObject` | `implicitDeny` |
+
+Ces résultats montrent que, pour les ressources et le contexte de la simulation, la lecture
+est autorisée et l'écriture ainsi que la suppression sont refusées faute d'autorisation.
+La [politique du rôle de tâche](deploy/ecs/task-policy.json) limite la lecture des objets
+au préfixe `models/*` du bucket du binôme et le listing à ce préfixe.
+
+La première simulation renvoyait `explicitDeny` ; le binôme l'a attribué aux restrictions
+AWS Organizations. Après ajout des contextes ci-dessus, les résultats attendus ont été
+obtenus sans modification de la politique IAM.
+
+**Validation selon le TP8, slide 6 :** les décisions `allowed`, `implicitDeny`,
+`implicitDeny` sont précisément la preuve IAM demandée. Un appel d’écriture réel depuis le
+conteneur n’est pas requis. Le refus HTTP est reporté en section 4.3. La commande complète
+et la sortie brute du simulateur peuvent compléter la traçabilité, sans ajouter un critère
+au Must du sujet.
+
+### 4.2 – Versioning du bucket S3
+
+Bucket : `velov-models-b11`.
+
+Commande de vérification :
+
+```bash
+aws s3api get-bucket-versioning --bucket velov-models-b11
+```
+
+Résultat relevé dans le terminal :
+
+```json
+{
+  "Status": "Enabled"
+}
+```
+
+Le versioning est activé : il permet de conserver les anciennes versions des modèles et
+de faciliter leur restauration en cas d'altération. Il ne remplace pas les restrictions d'accès.
+
+### 4.3 – Chiffrement en transit (TLS)
+
+Le [gabarit de politique du bucket](deploy/s3/bucket-policy.json) contient un refus explicite
+sur `s3:*`, pour le bucket et ses objets, lorsque `aws:SecureTransport=false`.
+Il impose ainsi HTTPS aux accès S3 concernés.
+
+Test exécuté dans le terminal, avec `B=b11` et `AWS_REGION=eu-north-1` :
+
+```bash
+aws s3 ls s3://velov-models-$B \
+  --endpoint-url http://s3.$AWS_REGION.amazonaws.com
+```
+
+Message relevé :
+
+```text
+AccessDenied: explicit deny in a resource-based policy
+```
+
+Ce refus est cohérent avec le blocage des accès HTTP par la politique du bucket.
+Il s'agit d'une preuve distincte des refus IAM simulés en section 4.1.
+
+### 4.4 – Blocage des accès publics et bilan des preuves
+
+Le [code Terraform du bucket](infra/s3.tf) définit les quatre paramètres de Block Public
+Access à `true` : `block_public_acls`, `block_public_policy`, `ignore_public_acls` et
+`restrict_public_buckets`.
+
+Pour joindre également la preuve de l'état réellement appliqué sur AWS, relever la sortie de :
+
+```bash
+aws s3api get-public-access-block --bucket velov-models-b11
+aws s3api get-bucket-policy --bucket velov-models-b11 --query Policy --output text
+```
+
+Ces deux sorties ne sont pas incluses dans les résultats disponibles ci-dessus.
+Le versioning et le refus HTTP sont documentés par les résultats du terminal ; les refus
+d'écriture et de suppression du rôle de tâche sont documentés par la simulation IAM.
+
+
+## TP8 – Étape 5 : Décisions et exploitation de la sécurité
+
+Référence : TP8 slide 7, « écrire ce qu’on a décidé ».
+
+| Livrable | Contenu |
+|---|---|
+| [ADR 0004](docs/adr/0004-securite.md) | Clé d’API face à OAuth2/mTLS ; Secrets Manager face à Parameter Store ; limites et critères de révision |
+| [Runbook : clé divulguée](docs/runbook.md#7-incident-clé-divulguée-tp8) | Symptôme, diagnostic, action, vérification et escalade pour VM et cloud |
+| [Model card : limites et données](docs/model_card.md#8-limites-et-données--revue-tp8) | Pas de données personnelles d’abonné dans le pipeline actuel ; changements requis si des trajets sont ajoutés |
+| [Exigences EX-22 à EX-25](docs/exigences.md#suivi-tp7tp8--ex-22-à-ex-25) | Liens vers les preuves et distinction entre code, résultats rapportés et vérifications déployées |
+
+Ces documents décrivent la décision et les procédures ; ils ne constituent pas une preuve
+supplémentaire de rotation ou de déploiement. La rotation chronométrée est un Should, et le
+teardown vérifié par tags reste un Must distinct, à effectuer après les vérifications cloud.
+
+IA déclarée : Codex a lu le sujet TP8, le code et les configurations, puis rédigé ces documents
+et corrigé l’interprétation du critère de simulation IAM. Les liens et la cohérence avec le
+code ont été vérifiés ; aucune nouvelle mesure AWS ni aucun teardown n’a été exécuté pour
+cette rédaction. La revue en binôme reste à faire.
+
+
+## TP8 – Étape 6 : Teardown et vérification
+
+Le teardown réel du binôme B11 a été exécuté le 10/12/2026 dans `eu-north-1`.
+Le [compte rendu](docs/teardown.md) détaille les suppressions, l’erreur CLI S3 contournée
+avec boto3, les résultats et les contrôles restant à terminer. Les rôles IAM sont absents ;
+le contrôle tags doit encore devenir vide après les suppressions asynchrones.
+La capture datée et la vérification Tag Editor demandées pour le rendu restent à joindre.
+Aucun teardown de la VM ni changement de l’alerte budget n’a été effectué.

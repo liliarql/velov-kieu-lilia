@@ -124,3 +124,76 @@ python loadtest/summary.py results/nouvelle-campagne --markdown
 Conserver des ressources CPU pour Locust et relever son utilisation pendant les
 paliers. Une campagne sur VM sera documentée séparément, avec Locust sur le poste
 et l'API sur la VM ; la capacité locale ne lui est pas directement transférable.
+
+
+## 7. Incident « clé divulguée » (TP8)
+
+Périmètre : VM derrière le proxy HTTPS et service ECS Fargate. Procédure à exécuter en cas
+d’incident ; aucune rotation chronométrée n’est revendiquée dans ce document.
+
+### Symptôme et diagnostic
+
+Une clé apparaît dans Git, un log, une capture ou un message, ou des appels métier inattendus
+sont observés. Noter l’heure, l’environnement et le responsable sans recopier la valeur.
+Examiner les logs proxy/API et l’historique Git ; vérifier la révision ECS et l’ARN du secret,
+pas sa valeur. Une hausse de 401 seule peut aussi être une ancienne configuration client.
+Une suppression du fichier ou du commit ne révoque pas une clé déjà divulguée.
+
+### Action sur la VM
+
+1. Prévenir l’autre membre du binôme. Si l’abus est actif, restreindre immédiatement l’accès
+   réseau ou arrêter l’API le temps de la rotation.
+2. Générer une nouvelle clé via un gestionnaire de secrets ou un terminal privé ; remplacer
+   `API_KEY` dans le `.env` de la VM, jamais dans Git. Ne pas afficher la clé, activer `set -x`
+   ou joindre un `docker compose config/inspect` contenant sa valeur.
+3. Depuis la racine du dépôt sur la VM, recréer l’API (un simple restart ne relit pas `.env`) :
+
+```bash
+docker compose up -d --no-deps --force-recreate api
+```
+
+4. Mettre à jour le client par un canal privé et effectuer la vérification ci-dessous via le
+   proxy HTTPS. Ne pas utiliser le port HTTP direct pour transporter la nouvelle clé.
+
+### Action sur Fargate
+
+1. Charger l’environnement du binôme et confirmer compte, région et service avant toute mutation.
+   En cas d’abus, contenir immédiatement en arrêtant le service (`desired_count=0`) ou en
+   restreignant les IP autorisées ; la disponibilité peut être interrompue.
+2. Incrémenter durablement `api_key_version` dans la configuration Terraform locale (valeur
+   supérieure à la version déployée), puis relire le plan. Conserver ce numéro pour les prochains
+   apply : ne pas revenir à la valeur par défaut. Terraform génère et écrit la nouvelle clé
+   dans Secrets Manager sans l’inscrire dans le state.
+
+```bash
+terraform -chdir=infra plan
+terraform -chdir=infra apply
+```
+
+3. Faire renouveler les tâches pour injecter la nouvelle valeur, même si l’ARN ne change pas.
+   Si le service était arrêté pour contenir l’incident, le remettre à 1 seulement quand les
+   accès et la distribution de la clé sont prêts ; reporter ce choix dans Terraform.
+
+```bash
+aws ecs update-service --cluster "velov-$B" --service api --force-new-deployment
+aws ecs wait services-stable --cluster "velov-$B" --services api
+```
+
+4. Vérifier qu’aucune ancienne tâche ne tourne encore ; actualiser l’IP via
+   [task_ip.sh](../scripts/task_ip.sh). Fournir la clé au client par un canal privé, sans afficher
+   de `SecretString` dans un terminal partagé. L’accès Fargate direct actuel est HTTP : ne pas
+   envoyer une clé de production sur cet accès ; prévoir TLS pour un service hors TP.
+
+### Vérification et escalade
+
+Pour chaque environnement : `/health` et `/ready` répondent 200 sans clé ; un payload valide
+sur `/v1/predict` et `/v1/predict/batch` donne 401 sans clé et avec l’ancienne clé, 200 avec
+la nouvelle. Utiliser un client privé qui ne journalise pas l’en-tête ; conserver uniquement
+l’heure, les codes HTTP et la révision, jamais les clés. Les tests automatisés du contrat
+sont dans [test_security.py](../tests/test_security.py) ; ils ne prouvent pas une rotation déployée.
+
+Si l’ancienne clé fonctionne encore, vérifier les anciennes tâches, l’IP et les clients ciblés ;
+maintenir le confinement. En cas d’échec IAM/Secrets Manager, de suspicion d’accès AWS compromis
+ou d’abus persistant, prévenir le binôme puis l’enseignant/administrateur du compte. Révoquer
+également tout credential AWS compromis, conserver les traces expurgées et ne pas réutiliser
+la clé divulguée pour un rollback. Ne pas lancer le teardown comme procédure d’incident.

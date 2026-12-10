@@ -1,0 +1,25 @@
+{
+  "cluster": [
+    {
+      "clusterArn": "arn:aws:ecs:eu-north-1:658408809429:cluster/velov-b11",
+      "clusterName": "velov-b11",
+      "status": "INACTIVE",
+      "registeredContainerInstancesCount": 0,
+      "runningTasksCount": 0,
+      "pendingTasksCount": 0,
+      "activeServicesCount": 0,
+      "statistics": [],
+      "tags": [],
+      "settings": [],
+      "capacityProviders": [],
+      "defaultCapacityProviderStrategy": []
+    }
+  ],
+  "task_definitions": {
+    "1": "DELETE_IN_PROGRESS",
+    "2": "DELETE_IN_PROGRESS",
+    "3": "DELETE_IN_PROGRESS"
+  },
+  "network_interfaces": [],
+  "security_groups": []
+}

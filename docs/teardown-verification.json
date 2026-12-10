@@ -1,0 +1,21 @@
+{
+  "checked_at_utc": "2026-12-10T14:02:24.773894+00:00",
+  "region": "eu-north-1",
+  "filters": {
+    "Project": "velov",
+    "Owner": "b11"
+  },
+  "tagged_resources": [
+    "arn:aws:ec2:eu-north-1:658408809429:security-group-rule/sgr-0689391d125022d36",
+    "arn:aws:ecs:eu-north-1:658408809429:task-definition/velov-api-b11:2",
+    "arn:aws:ec2:eu-north-1:658408809429:security-group-rule/sgr-039b1b72a2665de8b",
+    "arn:aws:ecs:eu-north-1:658408809429:task-definition/velov-api-b11:3",
+    "arn:aws:ec2:eu-north-1:658408809429:security-group-rule/sgr-00f0ce1ac26d275f0",
+    "arn:aws:ecs:eu-north-1:658408809429:cluster/velov-b11",
+    "arn:aws:ecs:eu-north-1:658408809429:task/velov-b11/5371af49e9c843b5a3f6f3306f09b9b6",
+    "arn:aws:ecs:eu-north-1:658408809429:service/velov-b11/api",
+    "arn:aws:ec2:eu-north-1:658408809429:security-group-rule/sgr-03967929f00dfe6da",
+    "arn:aws:ecs:eu-north-1:658408809429:task-definition/velov-api-b11:1"
+  ],
+  "velov_roles": []
+}
