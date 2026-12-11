@@ -88,6 +88,25 @@ n'est donc **pas encore** remplie pour la liste des tags ; la liste des rôles I
 3. Si l'index n'est toujours pas vide le jour du rendu : plan B du sujet (TP8 · 11), ce relevé
    ligne par ligne, avec la capture de la liste telle qu'elle est.
 
+## Redéploiement du 10/12 et second teardown du 11/12 (Lilia)
+
+Le 10/12 à 15:27 UTC, la procédure de redéploiement de l'ADR 0006 a été jouée depuis le poste de
+Lilia (bootstrap, `infra/`, image `60cd281`, modèle v3) ; une tâche a tourné jusqu'à 15:57 UTC, puis
+le service est resté à 0 tâche. Le 11/12 à 08:56 UTC, le contrôle listait donc 12 ressources actives.
+
+Second teardown, par Terraform cette fois (plans de destruction relus avant) :
+
+| Étape | Résultat |
+|---|---|
+| `terraform destroy` dans `infra/` | 19 ressources détruites (service, cluster, définition de tâche, ECR et image, bucket des modèles et ses versions, secret, rôles et politiques IAM, journaux, groupe de sécurité et règles) |
+| `terraform destroy` dans `infra/bootstrap/` | 5 ressources détruites (bucket de l'état et sa configuration) |
+| `aws ecs delete-task-definitions` (révisions 4 et 5, INACTIVE) | DELETE_IN_PROGRESS : `destroy` ne fait que les désenregistrer |
+
+Contrôle du 11/12 à 09:02 UTC : recherche directe vide pour tous les services, rôles IAM `velov-*` : `[]`,
+budget conservé. L'index des tags garde 6 entrées de ressources mortes (règles NotFound ; cluster,
+service et définitions de tâche INACTIVE), qui s'effacent d'elles-mêmes : celles de la veille avaient
+disparu le lendemain matin. La capture `docs/teardown.png` se fait dès que l'index est vide.
+
 ## IA déclarée
 
 Codex a relu et complété le script (backend S3, anciennes task definitions, attente des

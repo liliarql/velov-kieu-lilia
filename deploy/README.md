@@ -81,7 +81,14 @@ introuvable) et ECS la relance en boucle.
 - Fin de séance : `terraform apply` dans `infra/` sans `-var desired_count` (0 tâche par défaut).
 - Fin de projet, avec Terraform : `terraform destroy` dans `infra/` (buckets vidés, versions comprises,
   grâce à `force_destroy` ; secret supprimé sans délai), puis `terraform destroy` dans `infra/bootstrap/`.
-  Vérifier ensuite avec `B=b11 bash scripts/verif_teardown.sh`.
+  `destroy` ne fait que désenregistrer les définitions de tâche (INACTIVE) : les supprimer pour qu'elles
+  sortent de l'index des tags, puis vérifier :
+
+  ```bash
+  aws ecs list-task-definitions --family-prefix velov-api-$B --status INACTIVE --query 'taskDefinitionArns' --output text \
+    | xargs -r aws ecs delete-task-definitions --task-definitions
+  B=b11 bash scripts/verif_teardown.sh     # l'index des tags se vide en quelques heures (cluster, service INACTIVE)
+  ```
 - Sans Terraform (état perdu) : `./scripts/teardown.sh --dry-run`, relire, puis `./scripts/teardown.sh`.
   C'est ce qui a été fait le 10/12/2026 : le bucket d'état a été supprimé avec le reste, d'où le bootstrap.
 - `./scripts/task_ip.sh` donne l'IP publique de la tâche en cours.
