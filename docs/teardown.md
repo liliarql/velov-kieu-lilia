@@ -47,8 +47,7 @@ aws resourcegroupstaggingapi get-resources --region eu-north-1 \
 aws iam list-roles --query "Roles[?starts_with(RoleName, 'velov-')].RoleName" --output json
 ```
 
-Il reste à joindre la capture datée demandée par le sujet (`docs/teardown.png`) et à
-vérifier la console Tag Editor. Aucun résultat de console ni capture n’est inventé ici.
+Capture datée de la console : [docs/teardown.png](teardown.png), voir la section du 14/12 plus bas.
 
 ## Contrôle du 10/12/2026, 14:53 UTC (Lilia)
 
@@ -106,6 +105,47 @@ Contrôle du 11/12 à 09:02 UTC : recherche directe vide pour tous les services,
 budget conservé. L'index des tags garde 6 entrées de ressources mortes (règles NotFound ; cluster,
 service et définitions de tâche INACTIVE), qui s'effacent d'elles-mêmes : celles de la veille avaient
 disparu le lendemain matin. La capture `docs/teardown.png` se fait dès que l'index est vide.
+
+## Contrôle du 12/12/2026, 17:25 UTC (Lilia)
+
+Relancé avec `B=b11 bash scripts/verif_teardown.sh` (lectures seulement) :
+
+```text
+## API de tags (Project=velov, Owner=b11)        1 ARN (6 le 11/12 à 09:02 UTC)
+arn:aws:ecs:eu-north-1:658408809429:cluster/velov-b11
+## Rôles IAM velov-*                             []
+## Recherche directe par service                 aucun (clusters actifs, définitions ACTIVE, ECR,
+                                                 S3, secrets, journaux, SG, ENI, IP élastiques)
+budgets : velov-b11-tp7 (conservé)
+## État réel de chaque ARN encore indexé
+cluster/velov-b11                                INACTIVE
+```
+
+**Lecture.** Aucune ressource active. Il ne reste dans l'index des tags que le cluster
+`velov-b11`, à l'état INACTIVE (supprimé, sans coût). La liste des rôles IAM est vide ; celle des
+tags ne l'est pas encore.
+
+Contrôle du 13/12/2026 à 17:28 UTC : résultat identique (même ARN `cluster/velov-b11` INACTIVE,
+rôles IAM `[]`, recherche directe vide, budget conservé). Contrairement aux autres entrées, celle
+du cluster INACTIVE ne s'est pas effacée en 24 h.
+
+## Capture console du 14/12/2026, 00:24 heure locale (Lilia)
+
+![Recherche par tags vide dans AWS Resource Explorer](teardown.png)
+
+Le lien « Tag Editor » de la console ouvre désormais **AWS Resource Explorer**. Recherche faite
+dans la vue `eu-north-1` (vue par défaut de la région, tous types de ressources) avec les filtres
+`tag:Project=velov` et `tag:Owner=b11` : **Resources (0), « No resources found »**, date et heure
+visibles dans la barre des tâches.
+
+Sans filtre, la même vue liste 29 ressources : toutes sont créées par défaut par AWS (VPC, subnets
+et ACL par défaut, utilisateur et groupes `default` MemoryDB/ElastiCache, bus d'événements
+`default`, workgroup Athena `primary`), sans tag et sans coût. Elles ne relèvent pas du projet.
+
+**Écart console / API.** La console est vide, mais l'API de tags (`get-resources`) renvoyait
+encore le 13/12 l'entrée du cluster `velov-b11` INACTIVE (voir plus haut). Les deux preuves sont
+donc conservées : la capture pour la console, le relevé ligne par ligne pour l'API (plan B du
+sujet, TP8 · 11). Aucune ressource n'existe ni ne coûte ; la liste des rôles IAM `velov-*` est vide.
 
 ## IA déclarée
 

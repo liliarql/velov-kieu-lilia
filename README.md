@@ -695,8 +695,9 @@ sécurité (IP de la salle en /32) et par le teardown du jour même ; cette limi
 Étapes 4, 5 et 6 réalisées par Minh Dung : simulation IAM et verrouillage du bucket,
 rédaction de l’ADR 0004, du runbook « clé divulguée », de la model card et du suivi
 EX-22 à EX-25, puis exécution du teardown le 10/12/2026. Voir les comptes rendus ci-dessous.
-Le teardown a été exécuté ; la preuve finale « deux listes vides » et la capture Tag Editor
-restent à compléter selon les derniers résultats conservés dans [le compte rendu](docs/teardown.md).
+Le teardown a été exécuté ; la capture console datée du 14/12 ([docs/teardown.png](docs/teardown.png))
+montre zéro ressource taguée `Project=velov`/`Owner=b11`. Détails et écart console / API dans
+[le compte rendu](docs/teardown.md).
 
 ## TP8 – Étape 4 : Sécurisation IAM et S3
 
@@ -820,8 +821,10 @@ Le [compte rendu](docs/teardown.md) détaille les suppressions, l’erreur CLI S
 avec boto3, les résultats et les contrôles restant à terminer. Les rôles IAM sont absents ;
 le contrôle tags doit encore devenir vide après les suppressions asynchrones.
 Contrôle refait le 10/12 à 14:53 UTC ([teardown.md](docs/teardown.md)) : plus aucune ressource n'existe ;
-il reste 7 entrées d'index de tags pour des ressources supprimées ou INACTIVE. La capture datée Tag Editor
-(`docs/teardown.png`) se fait dès que `scripts/verif_teardown.sh` affiche une liste de tags vide.
+il reste 7 entrées d'index de tags pour des ressources supprimées ou INACTIVE.
+Après le second teardown du 11/12, l'API de tags ne garde plus le 13/12 que le cluster `velov-b11` INACTIVE.
+Capture du 14/12 ([docs/teardown.png](docs/teardown.png)) : la recherche console (Resource Explorer,
+`eu-north-1`, `Project=velov` et `Owner=b11`) renvoie zéro ressource.
 
 ## Intégration de tous les TP dans la branche TP8
 
